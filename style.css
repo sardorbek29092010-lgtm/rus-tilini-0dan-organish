@@ -21,7 +21,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .hero .top,.head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .hero h1{font-size:27px}
 .pill{background:#fff;border-radius:99px;padding:6px 14px;font-weight:700;font-size:15px;white-space:nowrap}
-.bars{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:20px;text-align:center;font-size:13px;font-weight:600}
+.bars{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:20px;text-align:center;font-size:12px;font-weight:600}
 .bar{height:92px;background:#E8B70F;border-radius:12px;position:relative;overflow:hidden;margin-bottom:6px}
 .bar i{position:absolute;inset:auto 0 0;background:var(--ink);opacity:.85}
 .bar span{position:absolute;top:6px;left:0;right:0;margin:auto;width:max-content;background:#fff;border-radius:8px;padding:0 6px}

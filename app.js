@@ -1,10 +1,14 @@
-/* Ruscha 50 — shaxsiy rus tili kursi. Hamma narsa brauzerda ishlaydi, server kerak emas. */
+/* Ruscha 100 — shaxsiy rus tili kursi. Hamma narsa brauzerda ishlaydi, server kerak emas. */
 (() => {
 'use strict';
-const D = window.DARSLAR, H = window.HARFLAR, KEY = 'ruscha50', OTISH = 70;
+const D = window.DARSLAR, H = window.HARFLAR, KEY = 'ruscha50', OTISH = 70, N = D.length;
 const app = document.getElementById('app'), nav = document.getElementById('nav');
-const HW = ["So'z tarjimasi", "So'zni tinglab topish", 'Juftini topish', 'Gap tuzish', 'Tinglab yozish', 'Jonli nutqni tushunish', "Ruscha–o'zbekcha taqqoslash", "O'zbekchadan ruschaga yozish"];
-const SK = ["Lug'at", 'Tinglash', 'Gap', 'Yozish', 'Tushunish'];
+const HW = ["So'z tarjimasi", "So'zni tinglab topish", 'Juftini topish', 'Gap tuzish', 'Tinglab yozish', 'Jonli nutqni tushunish', "Ruscha–o'zbekcha taqqoslash", "O'zbekchadan ruschaga yozish", 'Gapirish'];
+const hwN = n => n > 50 ? 9 : 8; // 51-darsdan boshlab gapirish mashqi ham bor
+const SK = ["Lug'at", 'Tinglash', 'Gap', 'Yozish', 'Tushunish', 'Gapirish'];
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
 
 /* ---------- saqlash ---------- */
 const bosh = () => ({ l: {}, x: {}, srs: {}, sk: {}, xp: 0, days: [] });
@@ -18,10 +22,10 @@ const faol = () => { if (!st.days.includes(kun())) st.days.push(kun()); };
 const ketma = () => { let i = st.days.includes(kun()) ? 0 : -1, n = 0; while (st.days.includes(kun(i))) { n++; i--; } return n; };
 
 /* ---------- qulflar ---------- */
-const JAMI = 6 + HW.length; // 5 lug'at + 1 video + uy vazifasi bloklari
+const JAMI = n => 6 + hwN(n); // 5 lug'at + 1 video + uy vazifasi bloklari
 const units = n => { const l = st.l[n]; return l ? l.w.filter(Boolean).length + (l.v ? 1 : 0) + l.h.filter(x => x >= OTISH).length : 0; };
-const pct = n => Math.round(units(n) / JAMI * 100);
-const lesDone = n => units(n) === JAMI;
+const pct = n => Math.round(units(n) / JAMI(n) * 100);
+const lesDone = n => units(n) === JAMI(n);
 const exDone = n => { const e = st.x[n]; return !!e && e.t >= OTISH && e.q >= OTISH; };
 const lesOpen = n => n === 1 || (lesDone(n - 1) && ((n - 1) % 5 !== 0 || exDone(n - 1)));
 const exOpen = n => lesDone(n);
@@ -46,7 +50,7 @@ const I = {
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const au = new Audio();
-const play = (id, r = 1) => { au.pause(); au.src = `audio/${id}.mp3?v=2`; au.defaultPlaybackRate = au.playbackRate = r; au.play().catch(() => {}); };
+const play = (id, r = 1) => { au.pause(); au.src = `audio/${id}.mp3?v=3`; au.defaultPlaybackRate = au.playbackRate = r; au.play().catch(() => {}); };
 const sndBtns = id => `<div class="snds"><button class="snd" data-p="${id}">${ic('snd')}Tinglash</button><button class="snd s" data-p="${id}" data-r=".7">Sekin</button></div>`;
 document.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) play(b.dataset.p, +b.dataset.r || 1); const g = e.target.closest('[data-go]'); if (g) location.hash = g.dataset.go; });
 
@@ -83,9 +87,13 @@ function hwQs(n, b) {
   if (b === 1) return mix(W).slice(0, 12).map(w => qLis(w, W));
   if (b === 2) { const m = mix(W); return [0, 5, 10, 15].map(i => qPair(m.slice(i, i + 5))); }
   if (b === 3) return mix(S.concat(Q).filter(s => { const c = s.ru.split(' ').filter(x => x !== '—').length; return c > 2 && c < 8; })).slice(0, 7).map(qOrd);
-  if (b === 4) return mix(W.filter(typable)).slice(0, 8).map(qTyp);
+  if (b === 4) { // yakka so'zlar yetmasa (iboralar darsi), oldingi darslardan to'ldiriladi
+    const a = mix(W.filter(typable)).slice(0, 8);
+    return a.concat(oldWords(n).filter(typable).slice(0, 8 - a.length)).map(qTyp);
+  }
   if (b === 6) { const m = mix(W), o = oldWords(n).slice(0, 10); return [m.slice(0, 5), m.slice(5, 10), o.length ? o.slice(0, 5) : m.slice(10, 15), o.length ? o.slice(5, 10) : m.slice(15, 20)].map(qPair); }
-  if (b === 7) { const ok = w => /^[а-яё ]{2,16}$/.test(plain(w.ru)); const o = oldWords(n).filter(ok).slice(0, 3); return mix(W.filter(ok)).slice(0, 10 - o.length).concat(o).map(qWr); }
+  if (b === 7) { const ok = w => /^[а-яё ]{2,16}$/.test(plain(w.ru)); const o = oldWords(n).filter(ok), a = mix(W.filter(ok)).slice(0, n > 1 ? 7 : 10); return a.concat(o.slice(0, 10 - a.length)).map(qWr); }
+  if (b === 8) return mix(S.concat(Q).filter(s => { const c = norm(s.ru).split(' ').length; return c > 1 && c < 10; })).slice(0, 8).map(s => ({ t: 'g', sk: 5, ask: 'Ruscha ayting', uz: s.uz, a: s.ru, ex: s }));
   const old = n > 1 ? mix([].concat(...Array.from({ length: Math.min(4, n - 1) }, (_, i) => sents(n - 1 - i)))).slice(0, 3) : [];
   const P = S.concat(Q);
   return mix(S).concat(Q.slice(0, 5)).concat(old).map(s => qLis(s, P, 4, 'Odam nima dedi?'));
@@ -110,7 +118,7 @@ function run(qs, { title, exit, done, retry = false }) {
     const q = qs[i];
     app.innerHTML = `<div class="head"><button class="back" aria-label="Chiqish">${ic('x')}</button><div class="prog" role="progressbar" aria-label="${esc(title)}" aria-valuenow="${i}" aria-valuemax="${qs.length}"><i style="width:${i / qs.length * 100}%"></i></div><span class="mut sm">${i + 1}/${qs.length}</span></div><h1 class="ask">${q.ask}</h1><div id="q"></div><div id="fb" aria-live="polite"></div>`;
     $('.back').onclick = quit; scrollTo(0, 0);
-    ({ c: choice, o: order, t: typing, m: match })[q.t](q, $('#q'), (ok, note) => end(q, ok, note));
+    ({ c: choice, o: order, t: typing, m: match, g: talk })[q.t](q, $('#q'), (ok, note) => end(q, ok, note));
     if (q.auto) play(q.auto);
   };
   const end = (q, ok, note) => {
@@ -120,8 +128,10 @@ function run(qs, { title, exit, done, retry = false }) {
     if (q.k && (st.srs[q.k] || !ok)) { if (!ok) srs(q.k, false); else if (q.rev) srs(q.k, true); }
     if (!ok && retry) qs.push(Object.assign({}, q, { again: 1 }));
     save();
+    // to'g'ri javob: yashil ko'rinib, o'zi keyingi savolga o'tadi
+    if (ok) { $('#fb').innerHTML = `<div class="fb ok"><strong>To'g'ri!</strong></div>`; setTimeout(() => { if (my === sess) { i++; step(); } }, 600); return; }
     const x = q.ex;
-    $('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><strong>${ok ? "To'g'ri!" : note || 'Xato'}</strong>${x ? `<p><b>${urgu(x.ru)}</b> — ${esc(x.uz)}</p>` : '<p></p>'}<button class="btn" id="nx">Davom etish</button></div>`;
+    $('#fb').innerHTML = `<div class="fb no"><strong>${note || 'Xato'}</strong>${x ? `<p><b>${urgu(x.ru)}</b> — ${esc(x.uz)}</p>` : '<p></p>'}<button class="btn" id="nx">Davom etish</button></div>`;
     if (x && !q.auto) play(x.id);
     const b = $('#nx'); b.onclick = () => { i++; step(); }; b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' });
   };
@@ -155,6 +165,30 @@ function typing(q, el, end) {
   const hb = $('#hint'); if (hb) hb.onclick = () => { hb.disabled = true; hb.textContent = `${q.a[0]}… (${q.a.replace(/ /g, '').length} ta harf)`; };
   const go = () => { if (over || !inp.value.trim()) return; over = true; inp.disabled = true; $('#ck').remove(); $('.kb', el).remove(); end(togri(q, inp.value), `Xato. Siz yozdingiz: ${esc(inp.value)}`); };
   $('#ck').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+}
+// gapirish: mikrofon bilan yoki o'zini o'zi baholab
+const oxshash = (a, b) => { const T = norm(a).split(' '), h = norm(b).split(' '); return T.filter(w => h.includes(w)).length / T.length; };
+function talk(q, el, end) {
+  let over = false, urin = 0;
+  const fin = (ok, note) => { if (over) return; over = true; if (rec) rec.abort(); $$('button', el).forEach(b => b.disabled = true); end(ok, note); };
+  el.innerHTML = `<div class="big"><div class="uz">${esc(q.uz)}</div></div><p class="mut" id="ms" role="status" style="text-align:center;margin:16px 0">${SR ? 'Tugmani bosing va ruscha ayting' : "Ovoz chiqarib ruscha ayting, keyin javobni ko'ring"}</p>${SR ? `<button class="btn" id="mc">Gapirish</button>` : ''}<button class="btn w" id="kr" style="margin-top:12px">${SR ? "Mikrofonsiz: aytdim, javobni ko'rsat" : "Aytdim, javobni ko'rsat"}</button>`;
+  if (SR) $('#mc').onclick = () => {
+    if (rec) { rec.abort(); return; }
+    const m = $('#mc'); au.pause(); let got = false; rec = new SR(); rec.lang = 'ru-RU'; rec.maxAlternatives = 3; m.textContent = 'Gapiring…';
+    rec.onresult = e => {
+      got = true; if (over) return; let b = 0, tx = '';
+      for (const a of e.results[0]) { const p = oxshash(q.a, a.transcript); if (p >= b) { b = p; tx = a.transcript; } }
+      if (b >= .6) fin(true); else if (++urin >= 3) fin(false, `Eshitildi: ${esc(tx)}`); else $('#ms').textContent = `Eshitildi: ${tx}. Yana ${3 - urin} ta urinish bor.`;
+    };
+    rec.onerror = e => { got = true; if (!over) $('#ms').textContent = e.error === 'not-allowed' ? 'Mikrofonga ruxsat berilmadi. Pastdagi tugmadan foydalaning.' : e.error === 'network' ? 'Mikrofon uchun internet kerak. Pastdagi tugmadan foydalaning.' : 'Eshitilmadi, yana ayting.'; };
+    rec.onend = () => { rec = null; if (over) return; m.textContent = 'Gapirish'; if (!got) $('#ms').textContent = 'Eshitilmadi, yana ayting.'; };
+    rec.start();
+  };
+  $('#kr').onclick = () => {
+    if (rec) rec.abort(); play(q.ex.id);
+    el.innerHTML = `<div class="big"><div class="ru" style="font-size:28px">${esc(q.a)}</div><div class="tr">${esc(q.uz)}</div>${sndBtns(q.ex.id)}</div><p class="ask" style="text-align:center">Shunday aytdingizmi?</p><div class="two"><button class="btn w" id="yq">Yo'q</button><button class="btn" id="ha">Ha</button></div>`;
+    $('#ha').onclick = () => fin(true); $('#yq').onclick = () => fin(false, 'Yana mashq qiling');
+  };
 }
 function match(q, el, end) {
   const L = mix(q.ws), R = mix(q.ws); let a = null, b = null, left = q.ws.length, bad = 0;
@@ -200,8 +234,8 @@ function homework(n, b) {
     title: HW[b], exit: back, done: (pc, g, t) => {
       const l = les(n), was = lesDone(n); l.h[b] = Math.max(l.h[b] || 0, pc); save();
       const ok = pc >= OTISH, fin = lesDone(n) && !was;
-      if (fin) result({ em: '🏆', h: `${n}-dars tugadi!`, pc, p: n % 5 ? (n < 50 ? `${n + 1}-dars ochildi.` : '') : "Endi 5 ta dars bo'yicha sinov.", btns: [n % 5 ? [`${n + 1}-darsga o'tish`, () => go('dars/' + (n + 1))] : ['Sinovga oʻtish', () => go('sinov/' + n)], ['Darslar roʻyxati', () => go('darslar')]] });
-      else result({ em: ok ? '🎉' : '💪', h: ok ? 'Barakalla!' : 'Yana bir urinib koʻring', pc, p: `${t} tadan ${g} tasi to'g'ri. ${ok ? '' : `O'tish uchun kamida ${OTISH}% kerak.`}`, btns: ok ? [b < HW.length - 1 && !(l.h[b + 1] >= OTISH) ? ['Keyingi blok', () => homework(n, b + 1)] : ['Darsga qaytish', back], ['Qayta ishlash', () => homework(n, b)]] : [['Qayta urinish', () => homework(n, b)], ['Darsga qaytish', back]] });
+      if (fin) result({ em: '🏆', h: `${n}-dars tugadi!`, pc, p: n % 5 ? (n < N ? `${n + 1}-dars ochildi.` : '') : "Endi 5 ta dars bo'yicha sinov.", btns: [n % 5 ? [`${n + 1}-darsga o'tish`, () => go('dars/' + (n + 1))] : ['Sinovga oʻtish', () => go('sinov/' + n)], ['Darslar roʻyxati', () => go('darslar')]] });
+      else result({ em: ok ? '🎉' : '💪', h: ok ? 'Barakalla!' : 'Yana bir urinib koʻring', pc, p: `${t} tadan ${g} tasi to'g'ri. ${ok ? '' : `O'tish uchun kamida ${OTISH}% kerak.`}`, btns: ok ? [b < hwN(n) - 1 && !(l.h[b + 1] >= OTISH) ? ['Keyingi blok', () => homework(n, b + 1)] : ['Darsga qaytish', back], ['Qayta ishlash', () => homework(n, b)]] : [['Qayta urinish', () => homework(n, b)], ['Darsga qaytish', back]] });
     }
   });
 }
@@ -211,29 +245,29 @@ function exam(n, q) {
     title: 'Sinov', exit: back, done: (pc, g, t) => {
       const e = exm(n), k = q ? 'q' : 't', was = exDone(n); e[k] = Math.max(e[k] || 0, pc); save(); const ok = pc >= OTISH;
       const fin = exDone(n) && !was;
-      result({ em: fin ? '🏆' : ok ? '🎉' : '💪', h: fin ? (n < 50 ? 'Sinovdan oʻtdingiz!' : 'Kursni tugatdingiz!') : ok ? 'Barakalla!' : 'Yana tayyorlaning', pc, p: `${t} tadan ${g} tasi to'g'ri. ${ok ? (fin && n < 50 ? `${n + 1}-dars ochildi.` : '') : `O'tish uchun kamida ${OTISH}% kerak.`}`, btns: fin && n < 50 ? [[`${n + 1}-darsga o'tish`, () => go('dars/' + (n + 1))], ['Sinovga qaytish', back]] : ok ? [['Davom etish', back]] : [['Qayta urinish', () => exam(n, q)], ['Sinovga qaytish', back]] });
+      result({ em: fin ? '🏆' : ok ? '🎉' : '💪', h: fin ? (n < N ? 'Sinovdan oʻtdingiz!' : 'Kursni tugatdingiz!') : ok ? 'Barakalla!' : 'Yana tayyorlaning', pc, p: `${t} tadan ${g} tasi to'g'ri. ${ok ? (fin && n < N ? `${n + 1}-dars ochildi.` : '') : `O'tish uchun kamida ${OTISH}% kerak.`}`, btns: fin && n < N ? [[`${n + 1}-darsga o'tish`, () => go('dars/' + (n + 1))], ['Sinovga qaytish', back]] : ok ? [['Davom etish', back]] : [['Qayta urinish', () => exam(n, q)], ['Sinovga qaytish', back]] });
     }
   });
 }
 
 /* ---------- sahifalar ---------- */
-const cur = () => { for (let n = 1; n <= 50; n++) { if (!lesDone(n)) return ['dars', n]; if (n % 5 === 0 && !exDone(n)) return ['sinov', n]; } return ['tamom', 50]; };
+const cur = () => { for (let n = 1; n <= N; n++) { if (!lesDone(n)) return ['dars', n]; if (n % 5 === 0 && !exDone(n)) return ['sinov', n]; } return ['tamom', N]; };
 function home() {
   const [k, n] = cur(), d = due().length, done = D.filter(l => lesDone(l.n)).length;
   const nw = Object.keys(st.srs).length;
-  app.innerHTML = `<section class="hero"><div class="top"><h1>Salom! Bugun ruscha gaplashamiz</h1></div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="pill">🔥 ${ketma()} kun</span><span class="pill">⭐ ${st.xp}</span><span class="pill">${done}/50 dars</span></div><div class="bars">${SK.map((s, i) => { const x = st.sk[i], p = x && x[1] ? Math.round(x[0] / x[1] * 100) : 0; return `<div><div class="bar"><i style="height:${p}%"></i><span>${p}%</span></div>${s}</div>`; }).join('')}</div></section>
+  app.innerHTML = `<section class="hero"><div class="top"><h1>Salom! Bugun ruscha gaplashamiz</h1></div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="pill">🔥 ${ketma()} kun</span><span class="pill">⭐ ${st.xp}</span><span class="pill">${done}/${N} dars</span></div><div class="bars">${SK.map((s, i) => { const x = st.sk[i], p = x && x[1] ? Math.round(x[0] / x[1] * 100) : 0; return `<div><div class="bar"><i style="height:${p}%"></i><span>${p}%</span></div>${s}</div>`; }).join('')}</div></section>
   <section class="cards"><button class="card go main" data-go="${k === 'tamom' ? 'darslar' : k + '/' + n}"><span class="em">${k === 'dars' ? D[n - 1].e : k === 'sinov' ? '📝' : '🏆'}</span><span><span class="mut sm">Davom etish</span><strong>${k === 'dars' ? `Урок ${n}. ${esc(D[n - 1].uz)}` : k === 'sinov' ? `Sinov: ${n - 4}–${n}-darslar` : 'Kurs tugadi, tabriklayman!'}</strong><span class="mut sm">${k === 'dars' ? pct(n) + '% bajarildi' : ''}</span></span>${ic('next')}</button>
   <button class="card go blue" data-go="lugat"><span class="em">📚</span><span><strong>Mening lug'atim</strong><span class="mut">${nw ? nw + " ta so'z o'rganildi" : "Hali so'z yo'q"}</span></span>${ic('next')}</button>
   <button class="card go" data-go="takror"><span class="em">🔁</span><span><strong>Takrorlash</strong><span class="mut">${d ? `Bugun ${d} ta so'z kutyapti` : 'Bugunga hammasi takrorlangan'}</span></span>${ic('next')}</button>
   <button class="card go" data-go="harflar"><span class="em">🔤</span><span><strong>Rus alifbosi</strong><span class="mut">33 ta harf, ovozi bilan</span></span>${ic('next')}</button>
   <div class="card"><strong>Natijalarim nusxasi</strong><p class="mut sm" style="margin:4px 0 12px">Natijalar shu brauzerda saqlanadi. Boshqa kompyuterga o'tsangiz, faylga saqlab, o'sha yerda yuklang.</p><div class="foot"><button class="btn w" id="ex">Faylga saqlash</button><button class="btn w" id="im">Fayldan yuklash</button></div><input type="file" id="fl" accept=".json" hidden></div></section>`;
-  $('#ex').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(st)], { type: 'application/json' })); a.download = 'ruscha50-natija.json'; a.click(); };
+  $('#ex').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(st)], { type: 'application/json' })); a.download = 'ruscha100-natija.json'; a.click(); };
   $('#im').onclick = () => $('#fl').click();
   $('#fl').onchange = async e => { try { const j = JSON.parse(await e.target.files[0].text()); if (!j.l || !j.srs) throw 0; if (confirm('Hozirgi natijalar fayldagisi bilan almashtiriladi. Davom etamizmi?')) { st = Object.assign(bosh(), j); save(); home(); } } catch (x) { alert("Bu fayl mos emas. Shu saytdan saqlangan faylni tanlang."); } };
 }
 function map() {
   const [ck, cn] = cur(); let h = `<div class="head"><h1>Darslar</h1><span class="pill">⭐ ${st.xp}</span></div>`, side = 0;
-  for (let s = 0; s < 10; s++) {
+  for (let s = 0; s < N / 5; s++) {
     const a = s * 5 + 1, z = a + 4, p = Math.round([0, 1, 2, 3, 4].reduce((t, i) => t + pct(a + i), 0) / 5);
     h += `<h2 class="sec"><span>${s + 1}-bo'lim</span><span>${p}%</span></h2><div class="path">`; side = 0;
     for (let n = a; n <= z; n++) {
@@ -249,18 +283,17 @@ function map() {
 }
 const row = (r, d, o, t, cap) => `<div class="row ${r ? 'r' : ''} ${d ? 'done' : ''} ${o ? '' : 'lock'}">${r ? `<span class="cap">${esc(cap)}</span>${t}` : `${t}<span class="cap">${esc(cap)}</span>`}</div>`;
 const blkBtn = (i, name, done, open, first, extra = '') => `<button class="${done ? 'd' : ''} ${first ? 'next' : ''}" data-b="${i}" ${open ? '' : 'disabled'}><span class="n">${done ? ic('ok') : i + 1}</span><span>${name}</span>${extra || (open ? ic('next') : ic('lock'))}</button>`;
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 function lesson(n) {
   if (!lesOpen(n)) return go('darslar');
-  const l = D[n - 1], p = les(n), wd = [0, 1, 2, 3, 4].every(i => p.w[i]), nextW = [0, 1, 2, 3, 4].find(i => !p.w[i]), nextH = HW.findIndex((_, i) => !(p.h[i] >= OTISH));
+  const l = D[n - 1], p = les(n), wd = [0, 1, 2, 3, 4].every(i => p.w[i]), nextW = [0, 1, 2, 3, 4].find(i => !p.w[i]), nextH = HW.slice(0, hwN(n)).findIndex((_, i) => !(p.h[i] >= OTISH));
   nav.hidden = true; app.className = 'full';
   const line = s => `<div class="line"><button class="ic y" data-p="${s.id}" aria-label="Tinglash">${ic('snd')}</button><div><div class="ru">${esc(s.ru)}</div><div class="mut">${esc(s.uz)}</div><div class="sm" data-res></div></div>${SR ? `<button class="ic" data-mic="${esc(s.ru)}" aria-label="Aytib ko'rish">${ic('mic')}</button>` : ''}</div>`;
   app.innerHTML = `<div class="head" style="justify-content:flex-start"><button class="back" data-go="darslar" aria-label="Darslarga qaytish">${ic('back')}</button><div style="flex:1"><div class="mut sm">Урок ${n} · ${esc(l.ru)}</div><h1>${esc(l.uz)}</h1></div><span class="pill">${pct(n)}%</span></div>
   <section class="card step"><h2>1. Lug'at <span class="mut sm">20 ta so'z</span></h2><div class="blk" id="bw">${[0, 1, 2, 3, 4].map(i => blkBtn(i, esc(l.w.slice(i * 4, i * 4 + 4).map(w => plain(w[0])).join(', ')), p.w[i], p.w[i] || i === nextW, i === nextW)).join('')}</div></section>
-  <section class="card step ${wd ? '' : 'off'}"><h2>2. Video dars ${p.v ? `<span style="color:var(--ok)">${ic('ok')}</span>` : wd ? '' : ic('lock')}</h2>${wd ? `<video controls playsinline preload="metadata" src="video/${n}.mp4?v=2" style="margin-top:12px"></video><p class="mut sm" id="vh" style="margin-top:8px">${p.v ? "Videoni ko'rdingiz. Istagancha qayta ko'rishingiz mumkin." : "Uy vazifasi ochilishi uchun videoni oxirigacha ko'ring."}</p>` : `<p class="mut">Avval lug'atni tugating.</p>`}</section>
+  <section class="card step ${wd ? '' : 'off'}"><h2>2. Video dars ${p.v ? `<span style="color:var(--ok)">${ic('ok')}</span>` : wd ? '' : ic('lock')}</h2>${wd ? `<video controls playsinline preload="metadata" src="video/${n}.mp4?v=3" style="margin-top:12px"></video><p class="mut sm" id="vh" style="margin-top:8px">${p.v ? "Videoni ko'rdingiz. Istagancha qayta ko'rishingiz mumkin." : "Uy vazifasi ochilishi uchun videoni oxirigacha ko'ring."}</p>` : `<p class="mut">Avval lug'atni tugating.</p>`}</section>
   ${wd ? `<section class="card step"><h2>Qoida: ${esc(l.g[0])}</h2><p style="margin-top:8px">${esc(l.g[1])}</p></section>
   <section class="card step"><h2>Gaplar</h2>${sents(n).map(line).join('')}</section><section class="card step"><h2>Suhbat</h2>${dlg(n).map(line).join('')}</section>` : ''}
-  <section class="card step ${p.v ? '' : 'off'}"><h2>3. Uy vazifasi <span class="mut sm">${HW.length} blok, har biri ${OTISH}%+</span></h2><div class="blk" id="bh">${HW.map((x, i) => blkBtn(i, x, p.h[i] >= OTISH, p.v && (p.h[i] >= OTISH || i === nextH), p.v && i === nextH, p.h[i] ? `<span>${p.h[i]}%</span>` : '')).join('')}</div>${p.v ? '' : `<p class="mut sm" style="margin-top:10px">Avval videoni ko'ring.</p>`}</section>`;
+  <section class="card step ${p.v ? '' : 'off'}"><h2>3. Uy vazifasi <span class="mut sm">${hwN(n)} blok, har biri ${OTISH}%+</span></h2><div class="blk" id="bh">${HW.slice(0, hwN(n)).map((x, i) => blkBtn(i, x, p.h[i] >= OTISH, p.v && (p.h[i] >= OTISH || i === nextH), p.v && i === nextH, p.h[i] ? `<span>${p.h[i]}%</span>` : '')).join('')}</div>${p.v ? '' : `<p class="mut sm" style="margin-top:10px">Avval videoni ko'ring.</p>`}</section>`;
   $$('#bw button').forEach(b => b.onclick = () => vocab(n, +b.dataset.b));
   $$('#bh button').forEach(b => b.onclick = () => homework(n, +b.dataset.b));
   const v = $('video');
@@ -273,7 +306,6 @@ function lesson(n) {
   }
   $$('[data-mic]').forEach(b => b.onclick = () => speak(b));
 }
-let rec;
 function speak(b) {
   if (rec) { rec.abort(); return; }
   const out = $('[data-res]', b.parentNode); au.pause();
@@ -291,7 +323,7 @@ function speak(b) {
 function examPage(n) {
   if (!exOpen(n)) return go('darslar');
   const e = exm(n); nav.hidden = true; app.className = 'full';
-  app.innerHTML = `<div class="head" style="justify-content:flex-start"><button class="back" data-go="darslar" aria-label="Darslarga qaytish">${ic('back')}</button><div><div class="mut sm">${n - 4}–${n}-darslar</div><h1>Sinov ${n / 5}</h1></div></div><section class="card"><p>Ikkala qismdan kamida ${OTISH}% oling, shunda ${n < 50 ? 'keyingi darslar ochiladi' : 'kurs tugaydi'}.</p><div class="blk">${blkBtn(0, "Test: so'z, gap, tinglash", e.t >= OTISH, true, !(e.t >= OTISH), e.t ? e.t + '%' : '')}${blkBtn(1, "Savol-javob: eshiting va javob bering", e.q >= OTISH, true, e.t >= OTISH && !(e.q >= OTISH), e.q ? e.q + '%' : '')}</div></section>${exDone(n) && n < 50 ? `<div style="margin-top:16px"><button class="btn" data-go="dars/${n + 1}">${n + 1}-darsga o'tish</button></div>` : ''}`;
+  app.innerHTML = `<div class="head" style="justify-content:flex-start"><button class="back" data-go="darslar" aria-label="Darslarga qaytish">${ic('back')}</button><div><div class="mut sm">${n - 4}–${n}-darslar</div><h1>Sinov ${n / 5}</h1></div></div><section class="card"><p>Ikkala qismdan kamida ${OTISH}% oling, shunda ${n < N ? 'keyingi darslar ochiladi' : 'kurs tugaydi'}.</p><div class="blk">${blkBtn(0, "Test: so'z, gap, tinglash", e.t >= OTISH, true, !(e.t >= OTISH), e.t ? e.t + '%' : '')}${blkBtn(1, "Savol-javob: eshiting va javob bering", e.q >= OTISH, true, e.t >= OTISH && !(e.q >= OTISH), e.q ? e.q + '%' : '')}</div></section>${exDone(n) && n < N ? `<div style="margin-top:16px"><button class="btn" data-go="dars/${n + 1}">${n + 1}-darsga o'tish</button></div>` : ''}`;
   $$('.blk button').forEach((b, i) => b.onclick = () => exam(n, i));
 }
 let tab = 0;
@@ -302,7 +334,7 @@ function dict() {
     const q = $('.srch').value.toLowerCase().replace(/[ʻ’‘`]/g, "'").trim();
     const h = op.map(l => { const a = (tab ? sents(l.n).concat(dlg(l.n)) : words(l.n)).filter(w => !q || plain(w.ru).toLowerCase().includes(q) || w.uz.toLowerCase().includes(q)); return a.length ? `<h2 class="sec"><span>${l.e} ${esc(l.uz)}</span></h2><div class="card">${a.map(w => `<div class="line"><button class="ic y" data-p="${w.id}" aria-label="Tinglash">${ic('snd')}</button><div><div class="ru">${urgu(w.ru)}</div>${w.tr ? `<div class="mut sm">[${esc(w.tr)}]</div>` : ''}<div>${esc(w.uz)}</div></div></div>`).join('')}</div>` : ''; }).reverse().join('');
     $('#ls').innerHTML = h || "<p class='card'>Topilmadi. Boshqa so'z yozib ko'ring.</p>";
-    if (!q && op.length < 50) $('#ls').insertAdjacentHTML('beforeend', `<p class="mut" style="padding:16px 4px">Yangi darslar ochilgan sari lug'at to'ldirib boriladi.</p>`);
+    if (!q && op.length < N) $('#ls').insertAdjacentHTML('beforeend', `<p class="mut" style="padding:16px 4px">Yangi darslar ochilgan sari lug'at to'ldirib boriladi.</p>`);
   };
   draw(); $('.srch').oninput = draw; $$('.seg button').forEach((b, i) => b.onclick = () => { tab = i; dict(); });
 }
@@ -324,7 +356,7 @@ function letters() {
 const NAV = [['', 'home', 'Asosiy', home], ['darslar', 'path', 'Darslar', map], ['lugat', 'book', "Lug'at", dict], ['takror', 'rep', 'Takrorlash', review], ['harflar', 'abc', 'Harflar', letters]];
 function route() {
   sess++; au.pause(); au.onended = null; if (rec) rec.abort();
-  const [p, a] = location.hash.slice(1).split('/'), n = Math.min(50, Math.max(1, +a | 0));
+  const [p, a] = location.hash.slice(1).split('/'), n = Math.min(N, Math.max(1, +a | 0));
   nav.hidden = false; app.className = '';
   nav.innerHTML = NAV.map(x => `<button data-go="${x[0]}" class="${x[0] === p ? 'on' : ''}" ${x[0] === p ? 'aria-current="page"' : ''}>${ic(x[1])}${x[2]}</button>`).join('');
   scrollTo(0, 0);
