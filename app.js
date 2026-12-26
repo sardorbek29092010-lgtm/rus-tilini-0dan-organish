@@ -1,4 +1,4 @@
-/* Ruscha 100 — shaxsiy rus tili kursi. Hamma narsa brauzerda ishlaydi, server kerak emas. */
+/* Rus tilini 0 dan o'rganish — shaxsiy rus tili kursi. Darslar brauzerda ishlaydi; window.SERVER berilsa, Telegram orqali kirish yoqiladi. */
 (() => {
 'use strict';
 const D = window.DARSLAR, H = window.HARFLAR, KEY = 'ruscha50', OTISH = 70, N = D.length;
@@ -14,7 +14,89 @@ let rec = null;
 const bosh = () => ({ l: {}, x: {}, srs: {}, sk: {}, xp: 0, days: [] });
 let st = bosh();
 try { st = Object.assign(bosh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+const yoz = (k, o) => { try { o ? localStorage.setItem(k, JSON.stringify(o)) : localStorage.removeItem(k); } catch (e) {} };
+const oqi = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const save = () => { yoz(KEY, st); clearTimeout(taym); if (men) taym = setTimeout(sinx, 1500); };
+
+/* ---------- hisob: Telegram kodi bilan kirish, natijani serverda saqlash ---------- */
+const SERVER = window.SERVER || '', MEN = 'ruscha50_men', KUT = 'ruscha50_kod';
+let men = SERVER ? oqi(MEN) : null, taym = 0, band = false;
+const api = async (m, p, b) => {
+  const r = await fetch(SERVER + '/api/' + p, { method: m, headers: { ...(b && { 'content-type': 'application/json' }), ...(men && { authorization: 'Bearer ' + men.token }) }, body: b && JSON.stringify(b) });
+  return { s: r.status, j: await r.json().catch(() => ({})) };
+};
+// ikki qurilmadagi natijadan har birining yaxshisi olinadi
+const birlash = b => {
+  if (!b) return;
+  for (const n in b.l || {}) { const x = les(n), y = b.l[n]; (y.w || []).forEach((q, i) => { if (q) x.w[i] = q; }); x.v = x.v || y.v || 0; (y.h || []).forEach((q, i) => { x.h[i] = Math.max(x.h[i] || 0, q || 0); }); }
+  for (const n in b.x || {}) { const x = exm(n); for (const k in b.x[n]) x[k] = Math.max(x[k] || 0, b.x[n][k] || 0); }
+  for (const k in b.srs || {}) { const x = st.srs[k], y = b.srs[k]; if (!x || y.d > x.d || (y.d === x.d && y.b > x.b)) st.srs[k] = y; }
+  for (const k in b.sk || {}) { const y = b.sk[k]; if (y && (!st.sk[k] || y[1] > st.sk[k][1])) st.sk[k] = y; }
+  st.xp = Math.max(st.xp, b.xp || 0); st.days = [...new Set(st.days.concat(b.days || []))].sort();
+};
+async function sinx() {
+  clearTimeout(taym);
+  if (!men) return; if (band) { taym = setTimeout(sinx, 1500); return; }
+  band = true; const kimniki = men;
+  try {
+    for (let i = 0; i < 4; i++) {
+      const r = await api('PUT', 'natija', { v: men.v || 0, natija: st });
+      if (men !== kimniki) break;
+      if (r.s === 401) { men = null; yoz(MEN); route(); break; }
+      if (r.s === 409) { birlash(r.j.natija); men.v = r.j.v; yoz(KEY, st); continue; }
+      if (r.s === 200) { men.v = r.j.v; yoz(MEN, men); }
+      break;
+    }
+  } catch (e) { /* internet yo'q: natija brauzerda turibdi, keyingi safar yuboriladi */ }
+  band = false;
+}
+async function yangila() { // boshqa qurilmadagi natijani olib keladi
+  if (!men || band) return; const kimniki = men;
+  try {
+    const r = await api('GET', 'natija'); if (men !== kimniki) return;
+    if (r.s === 401) { men = null; yoz(MEN); route(); return; }
+    if (r.s !== 200) return;
+    const old = JSON.stringify(st); birlash(r.j.natija); men.v = r.j.v; men.ism = r.j.ism; yoz(MEN, men); yoz(KEY, st);
+    if (JSON.stringify(st) !== old && !nav.hidden && !$('video')) route();
+    if (JSON.stringify(st) !== JSON.stringify(r.j.natija)) sinx();
+  } catch (e) {}
+}
+async function chiq() {
+  if (!confirm("Hisobdan chiqasizmi? Natijalaringiz hisobingizda saqlanib qoladi.")) return;
+  while (band) await new Promise(r => setTimeout(r, 100));
+  await sinx(); if (!men) return;
+  // natija serverga to'liq yetgani tekshirilmaguncha brauzerdan o'chirilmaydi
+  try { const r = await api('GET', 'natija'); if (JSON.stringify(r.j.natija) !== JSON.stringify(st)) throw 0; await api('POST', 'chiqish'); } catch (e) { alert("Internet yo'q. Natija yo'qolmasligi uchun internet borida chiqing."); return; }
+  clearTimeout(taym); men = null; yoz(MEN); yoz(KEY); yoz(MEN + '_id'); st = bosh(); route();
+}
+function kirish(xabar = '') {
+  nav.hidden = true; app.className = 'full';
+  const k = oqi(KUT), bor = k && k.t > Date.now() - 14 * 6e4;
+  app.innerHTML = `<div class="res"><div class="em">${bor ? '✉️' : '👋'}</div><h1>${bor ? 'Kodni kiriting' : "Rus tilini 0 dan o'rganish"}</h1>` + (bor
+    ? `<p class="mut">1. Botni oching va <b>Start</b> tugmasini bosing.<br>2. Kelgan 6 xonali kodni shu yerga yozing.</p><a class="btn" style="text-decoration:none;color:inherit" target="_blank" rel="noopener" href="${esc(k.havola)}">Telegram botni ochish</a><input class="inp" id="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="6 xonali kod" style="letter-spacing:.3em"><p id="kx" role="alert" style="color:var(--no);min-height:24px">${esc(xabar)}</p><button class="btn w" id="qayta">Boshidan boshlash</button>`
+    : `<p class="mut">Kirsangiz, natijangiz saqlanadi va istalgan telefonda davom etasiz. Kirish kodi Telegram'ga keladi.</p><p id="kx" role="alert" style="color:var(--no);min-height:24px">${esc(xabar)}</p><button class="btn" id="bosh">Telegram orqali kirish</button><p class="mut sm" style="margin-top:16px">Biz faqat Telegram'dagi ismingiz, raqamli ID va dars natijalaringizni saqlaymiz.</p>`) + '</div>';
+  if (!bor) {
+    $('#bosh').onclick = async () => {
+      const b = $('#bosh'); b.disabled = true; $('#kx').textContent = '';
+      try { const r = await api('POST', 'boshla', {}); if (r.s !== 200) return kirish(r.j.xato || "Xato bo'ldi, qayta urinib ko'ring."); yoz(KUT, { ...r.j, t: Date.now() }); kirish(); }
+      catch (e) { kirish("Internetga ulanib bo'lmadi. Qayta urinib ko'ring."); }
+    };
+    return;
+  }
+  $('#qayta').onclick = () => { yoz(KUT); kirish(); };
+  const inp = $('#kod');
+  inp.oninput = async () => {
+    inp.value = inp.value.replace(/\D/g, '').slice(0, 6); if (inp.value.length < 6 || inp.disabled) return;
+    inp.disabled = true; $('#kx').textContent = '';
+    try {
+      const r = await api('POST', 'kod', { id: k.id, kod: inp.value });
+      if (r.s !== 200) { inp.disabled = false; inp.value = ''; inp.focus(); $('#kx').textContent = r.j.xato || "Xato bo'ldi"; return; }
+      // bu brauzerda oldin boshqa odam kirgan bo'lsa, uning natijasi aralashmaydi
+      const eski = oqi(MEN + '_id'); if (eski && eski !== r.j.id) { st = bosh(); yoz(KEY, st); }
+      men = { ...r.j, v: 0 }; yoz(MEN, men); yoz(MEN + '_id', men.id); yoz(KUT); route(); yangila();
+    } catch (e) { inp.disabled = false; $('#kx').textContent = "Internetga ulanib bo'lmadi. Qayta urinib ko'ring."; inp.value = ''; }
+  };
+}
 const les = n => st.l[n] || (st.l[n] = { w: [], v: 0, h: [] });
 const exm = n => st.x[n] || (st.x[n] = {});
 const kun = (o = 0) => { const d = new Date(); d.setDate(d.getDate() + o); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -260,7 +342,8 @@ function home() {
   <button class="card go blue" data-go="lugat"><span class="em">📚</span><span><strong>Mening lug'atim</strong><span class="mut">${nw ? nw + " ta so'z o'rganildi" : "Hali so'z yo'q"}</span></span>${ic('next')}</button>
   <button class="card go" data-go="takror"><span class="em">🔁</span><span><strong>Takrorlash</strong><span class="mut">${d ? `Bugun ${d} ta so'z kutyapti` : 'Bugunga hammasi takrorlangan'}</span></span>${ic('next')}</button>
   <button class="card go" data-go="harflar"><span class="em">🔤</span><span><strong>Rus alifbosi</strong><span class="mut">33 ta harf, ovozi bilan</span></span>${ic('next')}</button>
-  <div class="card"><strong>Natijalarim nusxasi</strong><p class="mut sm" style="margin:4px 0 12px">Natijalar shu brauzerda saqlanadi. Boshqa kompyuterga o'tsangiz, faylga saqlab, o'sha yerda yuklang.</p><div class="foot"><button class="btn w" id="ex">Faylga saqlash</button><button class="btn w" id="im">Fayldan yuklash</button></div><input type="file" id="fl" accept=".json" hidden></div></section>`;
+  ${men ? `<div class="card"><strong>${esc(men.ism)}</strong><p class="mut sm" style="margin:4px 0 12px">Natijalaringiz hisobingizda saqlanadi. Boshqa telefonda ham shu Telegram bilan kiring.</p><button class="btn w" id="chiq">Hisobdan chiqish</button></div>` : ''}<div class="card" ${men ? 'hidden' : ''}><strong>Natijalarim nusxasi</strong><p class="mut sm" style="margin:4px 0 12px">Natijalar shu brauzerda saqlanadi. Boshqa kompyuterga o'tsangiz, faylga saqlab, o'sha yerda yuklang.</p><div class="foot"><button class="btn w" id="ex">Faylga saqlash</button><button class="btn w" id="im">Fayldan yuklash</button></div><input type="file" id="fl" accept=".json" hidden></div></section>`;
+  if (men) $('#chiq').onclick = chiq;
   $('#ex').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(st)], { type: 'application/json' })); a.download = 'ruscha100-natija.json'; a.click(); };
   $('#im').onclick = () => $('#fl').click();
   $('#fl').onchange = async e => { try { const j = JSON.parse(await e.target.files[0].text()); if (!j.l || !j.srs) throw 0; if (confirm('Hozirgi natijalar fayldagisi bilan almashtiriladi. Davom etamizmi?')) { st = Object.assign(bosh(), j); save(); home(); } } catch (x) { alert("Bu fayl mos emas. Shu saytdan saqlangan faylni tanlang."); } };
@@ -356,11 +439,13 @@ function letters() {
 const NAV = [['', 'home', 'Asosiy', home], ['darslar', 'path', 'Darslar', map], ['lugat', 'book', "Lug'at", dict], ['takror', 'rep', 'Takrorlash', review], ['harflar', 'abc', 'Harflar', letters]];
 function route() {
   sess++; au.pause(); au.onended = null; if (rec) rec.abort();
+  if (SERVER && !men) return kirish();
   const [p, a] = location.hash.slice(1).split('/'), n = Math.min(N, Math.max(1, +a | 0));
   nav.hidden = false; app.className = '';
   nav.innerHTML = NAV.map(x => `<button data-go="${x[0]}" class="${x[0] === p ? 'on' : ''}" ${x[0] === p ? 'aria-current="page"' : ''}>${ic(x[1])}${x[2]}</button>`).join('');
   scrollTo(0, 0);
   if (p === 'dars') lesson(n); else if (p === 'sinov') examPage(Math.max(5, Math.round(n / 5) * 5)); else (NAV.find(x => x[0] === p) || NAV[0])[3]();
 }
-addEventListener('hashchange', route); route();
+addEventListener('hashchange', route); route(); yangila();
+document.addEventListener('visibilitychange', () => document.hidden ? men && sinx() : yangila());
 })();
