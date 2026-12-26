@@ -1,4 +1,4 @@
-# Ruscha 100
+# Rus tilini 0 dan o'rganish
 
 O'zbek tilida rus tilini o'rgatadigan 100 darsli sayt: lug'at, video, uy vazifasi va har 5 darsda sinov.
 
