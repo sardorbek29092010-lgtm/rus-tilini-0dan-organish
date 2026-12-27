@@ -125,3 +125,61 @@ video{width:100%;border-radius:18px;display:block;background:var(--ink);aspect-r
 .foot{display:flex;gap:10px;margin-top:8px}.foot .btn{font-size:15px;padding:11px}
 @media(max-width:420px){.big .ru{font-size:31px}.kb button{padding:9px 0}.tile{width:104px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.kinolar{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}.kn{padding:0;color:inherit;text-decoration:none;text-align:left;display:grid;gap:4px;align-content:start}.kn img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:var(--lock)}.kp{width:100%;aspect-ratio:16/9;border:0;border-radius:16px;background:#000}
+
+.pc{display:none!important}
+
+/* ---------- kompyuter: chapda menyu, keng sahifa. Ranglar telefondagi bilan bir xil ---------- */
+@media(min-width:1000px){
+.pc{display:flex!important}
+main{max-width:none;padding:0}
+main:not(.full){margin-left:264px;padding:28px 40px 56px}
+main:not(.full)>*{max-width:1120px;margin-left:auto;margin-right:auto}
+nav{top:0;bottom:0;left:0;transform:none;width:264px;flex-direction:column;border-radius:0;padding:24px 16px;gap:6px;box-shadow:none;border-right:1px solid var(--line);overflow-y:auto}
+nav button{flex:none;flex-direction:row;gap:14px;padding:13px 16px;border-radius:16px;font-size:17px}
+nav button:not(.on):hover{background:var(--bg);color:var(--ink)}
+.logo{align-items:center;gap:12px;font-weight:700;line-height:1.25;padding:0 8px 20px}
+.logo b{background:var(--y);width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:26px;flex:none}
+button.card,.kn,.let,.tile{transition:transform .15s}
+button.card:hover,.kn:hover{transform:translateY(-3px)}
+
+.hero{border-radius:28px;padding:32px 36px;display:grid;grid-template-columns:1fr 1.1fr;column-gap:40px;align-content:center}
+.hero h1{font-size:36px}
+.hero .top{align-self:end}
+.hero .bars{grid-column:2;grid-row:1/3;margin:0;gap:10px;font-size:13px}
+.hero .bar{height:130px}
+.cards{grid-template-columns:repeat(2,1fr);gap:18px;margin-top:18px}
+.cards .main{grid-column:1/-1;padding:26px 28px}.cards .main strong{font-size:24px}
+.cards>div.card{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;column-gap:24px;align-items:center}
+.cards>div.card p{grid-column:1;margin:4px 0 0!important}.cards>div.card>.btn,.cards>div.card>.foot{grid-column:2;grid-row:1/3;width:auto}
+
+.head h1{font-size:32px}
+.sec{margin:30px 0 16px}
+.cards>[data-go=yordam]{grid-column:1/-1}
+.path{display:grid;grid-template-columns:repeat(6,1fr);gap:18px}
+.row,.row.r{height:auto;flex-direction:column;justify-content:flex-start;gap:12px;text-align:center}
+.row:not(:last-child)::after,.row.r:not(:last-child)::after{top:52px;left:50%;right:auto;width:calc(100% + 18px);height:0;border:0;border-top:3px dashed var(--lock);border-radius:0}
+.row.done:not(:last-child)::after{border-color:var(--yd)}
+.tile,.tile.exam{width:100%;order:-1}
+.tile:not(.now):hover{transform:translateY(-3px)}
+.cap{max-width:none;padding:0;font-size:15px}
+
+main.full{max-width:820px;padding:12px 24px 48px}
+main.full .opts{grid-template-columns:1fr 1fr;gap:14px}
+main.full .opt{padding:20px 22px}
+.ask{font-size:26px}
+.big{padding:44px 28px}.big .ru{font-size:48px}
+.res{max-width:480px;margin:0 auto}
+main.dars{max-width:1180px;columns:2;column-gap:20px}
+main.dars .head{column-span:all}
+main.dars .step{break-inside:avoid;margin-bottom:20px}
+
+#ls .card{display:grid;grid-template-columns:1fr 1fr;column-gap:36px}
+#ls .line:nth-child(2){border-top:0}
+.grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:16px}
+.let{padding:18px 8px}.let b{font-size:38px}
+.kinolar{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:22px}
+.kp{width:min(100%,125vh)}
+main:not(.full):has(#yx)>*{max-width:760px}
+}
