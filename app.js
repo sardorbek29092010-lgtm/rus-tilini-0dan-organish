@@ -67,7 +67,7 @@ async function yangila() { // boshqa qurilmadagi natijani olib keladi
 // nazorat botida "hozir nima qilyapti" deb ko'rinadi
 let joyi = '', joyT = 0, javob = 0;
 const joyla = j => { if (!men) return; const t = Date.now(); if (j === joyi && t - joyT < 12e4) return; joyi = j; joyT = t; api('POST', 'holat', { joy: j }).catch(() => {}); };
-const qayer = () => { const [p, a] = location.hash.slice(1).split('/'); return p === 'dars' ? `${a}-dars` : p === 'sinov' ? `${a}-dars sinovi` : ({ darslar: 'Darslar xaritasi', lugat: "Lug'at", takror: 'Takrorlash', harflar: 'Alifbo', kino: 'Kinolar', yordam: 'Yordam', profil: 'Profil', daraja: 'Daraja sinovi' })[p] || 'Asosiy sahifa'; };
+const qayer = () => { const [p, a] = location.hash.slice(1).split('/'); return p === 'dars' ? `${a}-dars` : p === 'sinov' ? `${a}-dars sinovi` : ({ darslar: 'Darslar xaritasi', lugat: "Lug'at", takror: 'Takrorlash', harflar: 'Alifbo', kino: 'Kinolar', yordam: 'Yordam', reyting: 'Reyting', profil: 'Profil', daraja: 'Daraja sinovi' })[p] || 'Asosiy sahifa'; };
 setInterval(() => { if (!document.hidden) joyla(joyi || qayer()); }, 6e4);
 /* ---------- yordam: savol sayt egasiga boradi, javob shu yerda va Telegram'da ko'rinadi ---------- */
 async function yordam() {
@@ -82,6 +82,26 @@ async function yordam() {
   $('#yb').onclick = async () => { const t = $('#ym').value.trim(), b = $('#yb'); if (!t) { $('#ym').focus(); return; } b.disabled = true; $('#yk').textContent = ''; const ok = await ol('POST', { matn: t }); if (my !== sess) return; b.disabled = false; if (ok) $('#ym').value = ''; };
   ol('GET');
 }
+/* ---------- reyting: faqat o'zi qo'shilgan o'quvchilar ko'rinadi ---------- */
+let rtur = 'h';
+async function reyting() {
+  const my = sess;
+  app.innerHTML = `<div class="head"><h1>Reyting</h1></div><div class="seg"><button class="${rtur === 'h' ? 'on' : ''}">Shu hafta</button><button class="${rtur === 'u' ? 'on' : ''}">Umumiy</button></div><div id="ry" aria-live="polite"><p class="mut">Yuklanmoqda…</p></div>`;
+  $$('.seg button').forEach((b, i) => b.onclick = () => { rtur = i ? 'u' : 'h'; route(); });
+  const chiz = r => {
+    const m = r.men, q = x => `<div class="rq${x.men ? ' men' : ''}"><b class="ro">${x.o <= 3 ? ['🥇', '🥈', '🥉'][x.o - 1] : x.o}</b><span class="av">${esc([...x.ism][0].toUpperCase())}</span><div><strong>${esc(x.ism)}${x.men ? ' (siz)' : ''}</strong><span class="mut sm">${x.dars} dars</span></div><b>⭐ ${x.ball}</b></div>`;
+    $('#ry').innerHTML = (r.qatnash ? '' : `<section class="card" style="margin-bottom:14px"><h2>Reytingga qo'shiling</h2><p class="mut" style="margin:6px 0 14px">Boshqa o'quvchilar ismingizni (${esc(m.ism)}), ballingizni va darslaringiz sonini ko'radi. Telefon raqamingiz ko'rinmaydi.</p><button class="btn" data-q="1">Qo'shilish</button></section>`)
+      + (r.royxat.length ? `<section class="card rl">${r.royxat.map(q).join('')}${m.o && !r.royxat.some(x => x.men) ? q({ ...m, men: true }) : ''}</section>` : `<section class="card" style="text-align:center;padding:28px 20px"><div style="font-size:54px">🏆</div><h2 style="margin:8px 0">Hali hech kim yo'q</h2><p class="mut">Mashq bajaring va birinchi bo'ling.</p></section>`)
+      + `<p class="mut sm" style="margin:14px 4px">${r.qatnash && !m.o ? (rtur === 'h' ? 'Siz bu hafta hali ball olmadingiz. ' : "Sizda hali ball yo'q. ") : ''}Har bir to'g'ri javob ball beradi.${rtur === 'h' ? ' Haftalik reyting dushanba kuni yangidan boshlanadi.' : ''}</p>` + (r.qatnash ? `<button class="btn w" data-q="0">Reytingdan chiqish</button>` : '');
+    $$('[data-q]').forEach(b => b.onclick = () => { b.disabled = true; ol('POST', { qatnash: b.dataset.q === '1' }); });
+  };
+  const ol = async (m, b) => {
+    let x = "Xato bo'ldi, qayta urinib ko'ring.";
+    try { const r = await api(m, 'reyting?tur=' + rtur, b); if (my !== sess) return; if (r.s === 200) return chiz(r.j); if (r.s === 401) { men = null; yoz(MEN); return route(); } } catch (e) { if (my !== sess) return; x = "Internetga ulanib bo'lmadi."; }
+    $('#ry').innerHTML = `<section class="card"><p style="margin-bottom:12px">${x}</p><button class="btn" id="rk">Qayta urinish</button></section>`; $('#rk').onclick = route;
+  };
+  await sinx(); if (my === sess) ol('GET'); // avval o'z ballari yetib borsin
+}
 async function chiq() {
   if (!confirm("Hisobdan chiqasizmi? Natijalaringiz hisobingizda saqlanib qoladi.")) return;
   while (band) await new Promise(r => setTimeout(r, 100));
@@ -95,7 +115,7 @@ function kirish(xabar = '', raqam = '+998 ') {
   const k = oqi(KUT), bor = k && k.t > Date.now() - 14 * 6e4;
   app.innerHTML = `<div class="res"><div class="em">${bor ? '✉️' : '👋'}</div><h1>${bor ? 'Kodni kiriting' : "Rus tilini 0 dan o'rganish"}</h1>` + (bor
     ? `<p class="mut">1. Botni oching va <b>Start</b> tugmasini bosing.<br>2. Botda <b>Raqamni yuborish</b> tugmasini bosing.<br>3. Bot yuborgan 6 xonali kodni shu yerga yozing.</p><a class="btn" style="text-decoration:none;color:inherit" target="_blank" rel="noopener" href="${esc(k.havola)}">Telegram botni ochish</a><input class="inp" id="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="6 xonali kod" style="letter-spacing:.3em"><p id="kx" role="alert" style="color:var(--no);min-height:24px">${esc(xabar)}</p><button class="btn w" id="qayta">Boshidan boshlash</button>`
-    : `<p class="mut">Ro'yxatdan o'tish uchun telefon raqamingizni yozing. Kirish kodi Telegram'ga keladi.</p><input class="inp" id="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" aria-label="Telefon raqamingiz" value="${esc(raqam)}"><p id="kx" role="alert" style="color:var(--no);min-height:24px">${esc(xabar)}</p><button class="btn" id="bosh">Kod olish</button><p class="mut sm" style="margin-top:16px">Telefon raqamingiz, Telegram'dagi ismingiz va ID raqamingiz, darslardagi natijangiz va faolligingiz saqlanadi. Ularni sayt egasi ko'ra oladi.</p>`) + '</div>';
+    : `<p class="mut">Ro'yxatdan o'tish uchun telefon raqamingizni yozing. Kirish kodi Telegram'ga keladi.</p><input class="inp" id="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" aria-label="Telefon raqamingiz" value="${esc(raqam)}"><p id="kx" role="alert" style="color:var(--no);min-height:24px">${esc(xabar)}</p><button class="btn" id="bosh">Kod olish</button><p class="mut sm" style="margin-top:16px">Telefon raqamingiz, Telegram'dagi ismingiz va ID raqamingiz, darslardagi natijangiz va faolligingiz saqlanadi. Ularni sayt egasi ko'ra oladi. Reytingda ismingiz faqat o'zingiz qo'shilsangiz ko'rinadi.</p>`) + '</div>';
   if (!bor) {
     $('#tel').onkeydown = e => { if (e.key === 'Enter') $('#bosh').click(); };
     $('#bosh').onclick = async () => {
@@ -152,6 +172,7 @@ const I = {
   rep: '<path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>',
+  cup: '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 5M17 6h3a3 3 0 0 1-3 5M12 15v5M8 20h8"/>',
   help: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 11h8"/>',
   abc: '<path d="M4 18L9 5l5 13M6 14h6M21 18v-7M21 14.5a3 3 0 1 0 0 .1"/>',
   back: '<path d="M15 5l-7 7 7 7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -433,6 +454,7 @@ function home() {
   <button class="card go" data-go="takror"><span class="em">🔁</span><span><strong>Takrorlash</strong><span class="mut">${d ? `Bugun ${d} ta so'z kutyapti` : 'Bugunga hammasi takrorlangan'}</span></span>${ic('next')}</button>
   <button class="card go" data-go="harflar"><span class="em">🔤</span><span><strong>Rus alifbosi</strong><span class="mut">33 ta harf, ovozi bilan</span></span>${ic('next')}</button>
   <button class="card go" data-go="kino"><span class="em">🎬</span><span><strong>Ruscha kinolar</strong><span class="mut">Bir marta bosing va tomosha qiling</span></span>${ic('next')}</button>
+  ${men ? `<button class="card go" data-go="reyting"><span class="em">🏆</span><span><strong>Reyting</strong><span class="mut">Shu haftaning eng faol o'quvchilari</span></span>${ic('next')}</button>` : ''}
   ${men ? `<button class="card go" data-go="yordam"><span class="em">💬</span><span><strong>Yordam</strong><span class="mut">${javob ? `${javob} ta yangi javob keldi` : "Savolingiz bo'lsa, yozing"}</span></span>${ic('next')}</button>` : ''}
   <div class="card" ${men ? 'hidden' : ''}><strong>Natijalarim nusxasi</strong><p class="mut sm" style="margin:4px 0 12px">Natijalar shu brauzerda saqlanadi. Boshqa kompyuterga o'tsangiz, faylga saqlab, o'sha yerda yuklang.</p><div class="foot"><button class="btn w" id="ex">Faylga saqlash</button><button class="btn w" id="im">Fayldan yuklash</button></div><input type="file" id="fl" accept=".json" hidden></div></section>`;
   $('#ex').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(st)], { type: 'application/json' })); a.download = 'ruscha100-natija.json'; a.click(); };
@@ -539,7 +561,7 @@ function kino() {
 }
 
 /* ---------- yo'naltirish ---------- */
-const NAV = [['', 'home', 'Asosiy', home], ['darslar', 'path', 'Darslar', map], ['lugat', 'book', "Lug'at", dict], ['takror', 'rep', 'Takrorlash', review], ['harflar', 'abc', 'Harflar', letters], ['profil', 'user', 'Profil', profil], ['kino', 'film', 'Kinolar', kino, 1], ['yordam', 'help', 'Yordam', yordam, 1]]; // 1: menyuda faqat kompyuterda, telefonda asosiy sahifadan ochiladi
+const NAV = [['', 'home', 'Asosiy', home], ['darslar', 'path', 'Darslar', map], ['lugat', 'book', "Lug'at", dict], ['takror', 'rep', 'Takrorlash', review], ['harflar', 'abc', 'Harflar', letters], ['profil', 'user', 'Profil', profil], ['kino', 'film', 'Kinolar', kino, 1], ['reyting', 'cup', 'Reyting', reyting, 1], ['yordam', 'help', 'Yordam', yordam, 1]]; // 1: menyuda faqat kompyuterda, telefonda asosiy sahifadan ochiladi
 function route() {
   sess++; au.pause(); au.onended = null; if (rec) rec.abort();
   if (SERVER && !men) return kirish();
@@ -547,9 +569,9 @@ function route() {
   const [p, a] = location.hash.slice(1).split('/'), n = Math.min(N, Math.max(1, +a | 0));
   if (p === 'daraja' || ((!p || p === 'darslar') && yangiOdam())) { scrollTo(0, 0); return darajaBosh(); }
   nav.hidden = false; app.className = '';
-  nav.innerHTML = `<div class="logo pc"><b>Я</b>Rus tilini 0 dan o'rganish</div>` + NAV.filter(x => men || x[0] !== 'yordam').map(x => `<button data-go="${x[0]}" class="${x[0] === p ? 'on' : ''} ${x[4] ? 'pc' : ''}" ${x[0] === p ? 'aria-current="page"' : ''}>${ic(x[1])}${x[2]}</button>`).join('');
+  nav.innerHTML = `<div class="logo pc"><b>Я</b>Rus tilini 0 dan o'rganish</div>` + NAV.filter(x => men || !['yordam', 'reyting'].includes(x[0])).map(x => `<button data-go="${x[0]}" class="${x[0] === p ? 'on' : ''} ${x[4] ? 'pc' : ''}" ${x[0] === p ? 'aria-current="page"' : ''}>${ic(x[1])}${x[2]}</button>`).join('');
   scrollTo(0, 0);
-  if (p === 'dars') lesson(n); else if (p === 'sinov') examPage(Math.max(5, Math.round(n / 5) * 5)); else if (p === 'kino') kino(); else if (p === 'yordam' && men) yordam(); else (NAV.find(x => x[0] === p) || NAV[0])[3]();
+  if (p === 'dars') lesson(n); else if (p === 'sinov') examPage(Math.max(5, Math.round(n / 5) * 5)); else if (p === 'kino') kino(); else (NAV.find(x => x[0] === p && (men || !['yordam', 'reyting'].includes(p))) || NAV[0])[3]();
 }
 addEventListener('hashchange', route); route(); yangila();
 document.addEventListener('visibilitychange', () => document.hidden ? men && sinx() : yangila());
