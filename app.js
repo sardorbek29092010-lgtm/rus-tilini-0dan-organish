@@ -73,7 +73,7 @@ setInterval(() => { if (!document.hidden) joyla(joyi || qayer()); }, 6e4);
 async function yordam() {
   const my = sess;
   app.innerHTML = `<div class="head"><h1>Yordam</h1></div><p class="mut" style="margin-bottom:14px">Savolingizni yozing. Javob shu yerga va Telegram'ingizga keladi.</p><div id="yx" aria-live="polite" style="display:grid;gap:10px"></div><section class="card" style="margin-top:14px"><textarea id="ym" rows="3" maxlength="1500" aria-label="Savolingiz" placeholder="Masalan: 3-dars videosi ochilmayapti" style="width:100%;font:inherit;padding:12px;border:2px solid var(--line);border-radius:14px;resize:vertical"></textarea><p id="yk" role="alert" style="color:var(--no);min-height:22px"></p><button class="btn" id="yb">Yuborish</button></section>`;
-  const chiz = x => { $('#yx').innerHTML = x.map(m => `<div class="card" style="padding:12px 16px;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere;${m.admin ? '' : 'justify-self:end;background:#FFF0B8'}"><span class="mut sm">${m.admin ? 'Yordam' : 'Siz'} · ${new Date(m.vaqt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span><br>${esc(m.matn)}</div>`).join(''); javob = 0; };
+  const chiz = x => { $('#yx').innerHTML = x.map(m => `<div class="card" style="padding:12px 16px;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere;${m.admin ? '' : 'justify-self:end;background:var(--sel)'}"><span class="mut sm">${m.admin ? 'Yordam' : 'Siz'} · ${new Date(m.vaqt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span><br>${esc(m.matn)}</div>`).join(''); javob = 0; };
   const ol = async (m, b) => {
     try { const r = await api(m, 'yordam', b); if (my !== sess) return false; if (r.s === 200) { chiz(r.j.xabarlar); return true; } if (r.s === 401) { men = null; yoz(MEN); route(); return false; } $('#yk').textContent = r.j.xato || "Xato bo'ldi, qayta urinib ko'ring."; }
     catch (e) { if (my === sess) $('#yk').textContent = "Internetga ulanib bo'lmadi."; }
@@ -114,7 +114,7 @@ function kirish(xabar = '', raqam = '+998 ') {
   nav.hidden = true; app.className = 'full';
   const k = oqi(KUT), bor = k && k.t > Date.now() - 14 * 6e4;
   app.innerHTML = `<div class="res"><div class="em">${bor ? '✉️' : '👋'}</div><h1>${bor ? 'Kodni kiriting' : "Rus tilini 0 dan o'rganish"}</h1>` + (bor
-    ? `<p class="mut">1. Botni oching va <b>Start</b> tugmasini bosing.<br>2. Botda <b>Raqamni yuborish</b> tugmasini bosing.<br>3. Bot yuborgan 6 xonali kodni shu yerga yozing.</p><a class="btn" style="text-decoration:none;color:inherit" target="_blank" rel="noopener" href="${esc(k.havola)}">Telegram botni ochish</a><input class="inp" id="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="6 xonali kod" style="letter-spacing:.3em"><p id="kx" role="alert" style="color:var(--no);min-height:24px">${esc(xabar)}</p><button class="btn w" id="qayta">Boshidan boshlash</button>`
+    ? `<p class="mut">1. Botni oching va <b>Start</b> tugmasini bosing.<br>2. Botda <b>Raqamni yuborish</b> tugmasini bosing.<br>3. Bot yuborgan 6 xonali kodni shu yerga yozing.</p><a class="btn" style="text-decoration:none;color:var(--q)" target="_blank" rel="noopener" href="${esc(k.havola)}">Telegram botni ochish</a><input class="inp" id="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="6 xonali kod" style="letter-spacing:.3em"><p id="kx" role="alert" style="color:var(--no);min-height:24px">${esc(xabar)}</p><button class="btn w" id="qayta">Boshidan boshlash</button>`
     : `<p class="mut">Ro'yxatdan o'tish uchun telefon raqamingizni yozing. Kirish kodi Telegram'ga keladi.</p><input class="inp" id="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" aria-label="Telefon raqamingiz" value="${esc(raqam)}"><p id="kx" role="alert" style="color:var(--no);min-height:24px">${esc(xabar)}</p><button class="btn" id="bosh">Kod olish</button><p class="mut sm" style="margin-top:16px">Telefon raqamingiz, Telegram'dagi ismingiz va ID raqamingiz, darslardagi natijangiz va faolligingiz saqlanadi. Ularni sayt egasi ko'ra oladi. Reytingda ismingiz faqat o'zingiz qo'shilsangiz ko'rinadi.</p>`) + '</div>';
   if (!bor) {
     $('#tel').onkeydown = e => { if (e.key === 'Enter') $('#bosh').click(); };
@@ -439,8 +439,11 @@ function profil() {
   <section class="card step"><h2>Darajam <span class="dk">${d.kod} · ${d.nom}</span></h2><p class="mut" style="margin:8px 0 14px">${DIZOH[d.i]}</p><div class="dr">${DAR.map((x, i) => `<div class="${i < d.i ? 'b' : i === d.i ? 'h' : ''}"><i><u style="width:${i < d.i ? 100 : i === d.i ? d.foiz : 0}%"></u></i><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div><p class="mut sm" style="margin:12px 0 14px">${d.z ? `${d.z[0]} darajasigacha yana ${d.z[2] - d.o} ta dars.` : 'Kursning eng yuqori darajasidasiz.'} Daraja shu kurs bo'yicha taxminiy.</p><button class="btn" data-go="daraja">${st.d && st.d.b > 1 ? "Darajamni qayta tekshirish" : 'Darajamni sinab bilish'}</button></section>
   <section class="st">${qator.map(x => `<div class="card"><span>${x[0]}</span><strong>${x[1]}</strong><span class="mut sm">${x[2]}</span></div>`).join('')}</section>
   <section class="card step"><h2>To'g'ri javoblarim</h2>${SK.map((x, i) => { const q = st.sk[i], p = q && q[1] ? Math.round(q[0] / q[1] * 100) : null; return `<div class="kq"><span>${x}</span><div class="prog"><i style="width:${p || 0}%"></i></div><b>${p == null ? '–' : p + '%'}</b></div>`; }).join('')}</section>
+  <section class="card step kor"><h2>Ko'rinish</h2><div class="seg" role="group" aria-label="Ko'rinish">${[['', 'Avtomatik'], ['0', "Yorug'"], ['1', "Qorong'i"]].map(x => `<button data-t="${x[0]}">${x[1]}</button>`).join('')}</div></section>
   ${men ? `<section class="card"><p class="mut sm" style="margin-bottom:12px">Natijalaringiz hisobingizda saqlanadi. Boshqa telefonda ham shu Telegram bilan kiring.</p><button class="btn w" id="chiq">Hisobdan chiqish</button></section>` : ''}`;
   if (men) $('#chiq').onclick = chiq;
+  const bel = () => $$('[data-t]').forEach(b => { const on = b.dataset.t === window.TUN(); b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on); });
+  $$('[data-t]').forEach(b => b.onclick = () => { window.TUN(b.dataset.t); bel(); }); bel();
 }
 
 /* ---------- sahifalar ---------- */
@@ -473,7 +476,7 @@ function map() {
     const o = exOpen(z), d = exDone(z);
     h += row(1, d, o, `<button class="tile exam ${d ? 'done' : o ? 'open' : ''} ${ck === 'sinov' && cn === z ? 'now' : ''}" data-n="sinov/${z}" data-o="${+o}"><span class="t">${d ? "O'tildi" : 'Test'}<em>${o ? '📝' : ic('lock')}</em></span><span>Sinov ${s + 1}</span></button>`, `${a}–${z}-darslar: test va savol-javob`) + '</div>';
   }
-  app.innerHTML = h + '<p id="msg" role="status" class="card" hidden style="position:fixed;bottom:110px;left:50%;transform:translateX(-50%);z-index:9;background:var(--ink);color:#fff;width:min(420px,92%);text-align:center"></p>';
+  app.innerHTML = h + '<p id="msg" role="status" class="card" hidden style="position:fixed;bottom:110px;left:50%;transform:translateX(-50%);z-index:9;background:var(--dk);color:#fff;width:min(420px,92%);text-align:center"></p>';
   let tm; $$('.tile').forEach(t => t.onclick = () => { if (+t.dataset.o) go(t.dataset.n); else { const m = $('#msg'); m.textContent = ck === 'dars' ? `Hali qulflangan. Avval ${cn}-darsni tugating.` : `Hali qulflangan. Avval ${cn / 5}-sinovdan o'ting.`; m.hidden = false; clearTimeout(tm); tm = setTimeout(() => m.hidden = true, 2600); } });
   const nw = $('.now'); if (nw && cn > 2) nw.scrollIntoView({ block: 'center' });
 }
