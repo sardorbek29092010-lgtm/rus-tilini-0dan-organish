@@ -20,7 +20,7 @@ const save = () => { yoz(KEY, st); clearTimeout(taym); if (men) taym = setTimeou
 
 /* ---------- hisob: Telegram kodi bilan kirish, natijani serverda saqlash ---------- */
 const SERVER = window.SERVER || '', MEN = 'ruscha50_men', KUT = 'ruscha50_kod';
-let men = SERVER ? oqi(MEN) : null, taym = 0, band = false;
+let men = SERVER ? oqi(MEN) : null, taym = 0, band = false, bilindi = !SERVER; // bilindi: serverdagi natija olib kelindi
 const api = async (m, p, b) => {
   const r = await fetch(SERVER + '/api/' + p, { method: m, headers: { ...(b && { 'content-type': 'application/json' }), ...(men && { authorization: 'Bearer ' + men.token }) }, body: b && JSON.stringify(b) });
   return { s: r.status, j: await r.json().catch(() => ({})) };
@@ -32,6 +32,7 @@ const birlash = b => {
   for (const n in b.x || {}) { const x = exm(n); for (const k in b.x[n]) x[k] = Math.max(x[k] || 0, b.x[n][k] || 0); }
   for (const k in b.srs || {}) { const x = st.srs[k], y = b.srs[k]; if (!x || y.d > x.d || (y.d === x.d && y.b > x.b)) st.srs[k] = y; }
   for (const k in b.sk || {}) { const y = b.sk[k]; if (y && (!st.sk[k] || y[1] > st.sk[k][1])) st.sk[k] = y; }
+  if (b.d && (!st.d || b.d.t > st.d.t)) st.d = b.d;
   st.xp = Math.max(st.xp, b.xp || 0); st.days = [...new Set(st.days.concat(b.days || []))].sort();
 };
 async function sinx() {
@@ -56,7 +57,8 @@ async function yangila() { // boshqa qurilmadagi natijani olib keladi
     const r = await api('GET', 'natija'); if (men !== kimniki) return;
     if (r.s === 401) { men = null; yoz(MEN); route(); return; }
     if (r.s !== 200) return;
-    const yangi = (r.j.javob || 0) !== javob; javob = r.j.javob || 0;
+    const birinchi = !bilindi; bilindi = true;
+    const yangi = (r.j.javob || 0) !== javob || (birinchi && yangiOdam()); javob = r.j.javob || 0;
     const old = JSON.stringify(st); birlash(r.j.natija); men.v = r.j.v; men.ism = r.j.ism; yoz(MEN, men); yoz(KEY, st);
     if ((JSON.stringify(st) !== old || yangi) && !nav.hidden && !$('video,iframe,textarea')) route();
     if (JSON.stringify(st) !== JSON.stringify(r.j.natija)) sinx();
@@ -65,7 +67,7 @@ async function yangila() { // boshqa qurilmadagi natijani olib keladi
 // nazorat botida "hozir nima qilyapti" deb ko'rinadi
 let joyi = '', joyT = 0, javob = 0;
 const joyla = j => { if (!men) return; const t = Date.now(); if (j === joyi && t - joyT < 12e4) return; joyi = j; joyT = t; api('POST', 'holat', { joy: j }).catch(() => {}); };
-const qayer = () => { const [p, a] = location.hash.slice(1).split('/'); return p === 'dars' ? `${a}-dars` : p === 'sinov' ? `${a}-dars sinovi` : ({ darslar: 'Darslar xaritasi', lugat: "Lug'at", takror: 'Takrorlash', harflar: 'Alifbo', kino: 'Kinolar', yordam: 'Yordam' })[p] || 'Asosiy sahifa'; };
+const qayer = () => { const [p, a] = location.hash.slice(1).split('/'); return p === 'dars' ? `${a}-dars` : p === 'sinov' ? `${a}-dars sinovi` : ({ darslar: 'Darslar xaritasi', lugat: "Lug'at", takror: 'Takrorlash', harflar: 'Alifbo', kino: 'Kinolar', yordam: 'Yordam', profil: 'Profil', daraja: 'Daraja sinovi' })[p] || 'Asosiy sahifa'; };
 setInterval(() => { if (!document.hidden) joyla(joyi || qayer()); }, 6e4);
 /* ---------- yordam: savol sayt egasiga boradi, javob shu yerda va Telegram'da ko'rinadi ---------- */
 async function yordam() {
@@ -86,7 +88,7 @@ async function chiq() {
   await sinx(); if (!men) return;
   // natija serverga to'liq yetgani tekshirilmaguncha brauzerdan o'chirilmaydi
   try { const r = await api('GET', 'natija'); if (JSON.stringify(r.j.natija) !== JSON.stringify(st)) throw 0; await api('POST', 'chiqish'); } catch (e) { alert("Internet yo'q. Natija yo'qolmasligi uchun internet borida chiqing."); return; }
-  clearTimeout(taym); men = null; yoz(MEN); yoz(KEY); yoz(MEN + '_id'); st = bosh(); route();
+  clearTimeout(taym); men = null; bilindi = false; yoz(MEN); yoz(KEY); yoz(MEN + '_id'); st = bosh(); location.hash = ''; route();
 }
 function kirish(xabar = '', raqam = '+998 ') {
   nav.hidden = true; app.className = 'full';
@@ -114,7 +116,7 @@ function kirish(xabar = '', raqam = '+998 ') {
       if (r.s !== 200) { inp.disabled = false; inp.value = ''; inp.focus(); $('#kx').textContent = r.j.xato || "Xato bo'ldi"; return; }
       // bu brauzerda oldin boshqa odam kirgan bo'lsa, uning natijasi aralashmaydi
       const eski = oqi(MEN + '_id'); if (eski && eski !== r.j.id) { st = bosh(); yoz(KEY, st); }
-      men = { ...r.j, v: 0 }; yoz(MEN, men); yoz(MEN + '_id', men.id); yoz(KUT); joyi = ''; route(); yangila();
+      men = { ...r.j, v: 0 }; yoz(MEN, men); yoz(MEN + '_id', men.id); yoz(KUT); joyi = ''; bilindi = false; await yangila(); route();
     } catch (e) { inp.disabled = false; $('#kx').textContent = "Internetga ulanib bo'lmadi. Qayta urinib ko'ring."; inp.value = ''; }
   };
 }
@@ -130,8 +132,10 @@ const units = n => { const l = st.l[n]; return l ? l.w.filter(Boolean).length + 
 const pct = n => Math.round(units(n) / JAMI(n) * 100);
 const lesDone = n => units(n) === JAMI(n);
 const exDone = n => { const e = st.x[n]; return !!e && e.t >= OTISH && e.q >= OTISH; };
-const lesOpen = n => n === 1 || (lesDone(n - 1) && ((n - 1) % 5 !== 0 || exDone(n - 1)));
-const exOpen = n => lesDone(n);
+// daraja sinovi natijasi st.d = {b: qaysi darsdan boshlanadi, t: vaqti}; undan oldingi darslar ham ochiq
+const boshD = () => (st.d && st.d.b) || 1;
+const lesOpen = n => n <= boshD() || (lesDone(n - 1) && ((n - 1) % 5 !== 0 || exDone(n - 1)));
+const exOpen = n => n < boshD() || lesDone(n);
 
 /* ---------- yordamchilar ---------- */
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -145,6 +149,7 @@ const I = {
   path: '<circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.5 5H15a3.5 3.5 0 0 1 0 7H9a3.5 3.5 0 0 0 0 7h6.5"/>',
   book: '<path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14"/>',
   rep: '<path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>',
   help: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 11h8"/>',
   abc: '<path d="M4 18L9 5l5 13M6 14h6M21 18v-7M21 14.5a3 3 0 1 0 0 .1"/>',
@@ -213,21 +218,23 @@ function examQs(n, q) {
 
 /* ---------- mashq oynasi ---------- */
 let sess = 0;
-function run(qs, { title, exit, done, retry = false }) {
+function run(qs, { title, exit, done, retry = false, keyin }) { // keyin(ok): daraja sinovi, keyingi savollarni javobga qarab beradi
   const my = ++sess; let i = 0, good = 0; const total = qs.length; qs = qs.slice();
   nav.hidden = true; app.className = 'full'; joyla(`${qayer()}: ${title}`);
   const quit = () => { if (i === 0 || confirm("Chiqasizmi? Bu mashq natijasi saqlanmaydi.")) { sess++; exit(); } };
   const step = () => {
     if (my !== sess) return;
-    if (i >= qs.length) { sess++; faol(); done(Math.round(good / total * 100), good, total); save(); return; }
+    if (i >= qs.length) { sess++; if (!keyin) faol(); done(Math.round(good / total * 100), good, total); save(); return; }
     const q = qs[i];
-    app.innerHTML = `<div class="head"><button class="back" aria-label="Chiqish">${ic('x')}</button><div class="prog" role="progressbar" aria-label="${esc(title)}" aria-valuenow="${i}" aria-valuemax="${qs.length}"><i style="width:${i / qs.length * 100}%"></i></div><span class="mut sm">${i + 1}/${qs.length}</span></div><h1 class="ask">${q.ask}</h1><div id="q"></div><div id="fb" aria-live="polite"></div>`;
+    app.innerHTML = `<div class="head"><button class="back" aria-label="Chiqish">${ic('x')}</button><div class="prog" role="progressbar" aria-label="${esc(title)}" aria-valuenow="${i}" aria-valuemax="${qs.length}"><i style="width:${keyin ? 100 - 100 * .93 ** i : i / qs.length * 100}%"></i></div><span class="mut sm">${keyin ? `${i + 1}-savol` : `${i + 1}/${qs.length}`}</span></div><h1 class="ask">${q.ask}</h1><div id="q"></div><div id="fb" aria-live="polite"></div>`;
     $('.back').onclick = quit; scrollTo(0, 0);
     ({ c: choice, o: order, t: typing, m: match, g: talk })[q.t](q, $('#q'), (ok, note) => end(q, ok, note));
+    if (keyin) { $('#fb').innerHTML = '<button class="btn w" id="bm" style="margin-top:14px">Bilmayman</button>'; $('#bm').onclick = () => { $$('.opt').forEach(b => b.disabled = true); end(q, false); }; }
     if (q.auto) play(q.auto);
   };
   const end = (q, ok, note) => {
     if (my !== sess) return;
+    if (keyin) { const b = $('#bm'); if (!b || b.disabled) return; b.disabled = true; qs.push(...keyin(ok)); setTimeout(() => { if (my === sess) { i++; step(); } }, ok ? 500 : 900); return; }
     if (ok) { good++; st.xp += 5; }
     const s = st.sk[q.sk] || (st.sk[q.sk] = [0, 0]); s[1]++; if (ok) s[0]++;
     if (q.k && (st.srs[q.k] || !ok)) { if (!ok) srs(q.k, false); else if (q.rev) srs(q.k, true); }
@@ -355,20 +362,71 @@ function exam(n, q) {
   });
 }
 
+/* ---------- daraja: sinov va hozirgi o'rni ---------- */
+const DAR = [['A0', 'Boshlovchi', 0], ['A1', "Boshlang'ich", 25], ['A2', 'Asosiy', 55], ['B1', "O'rta", 100]]; // nechta dars o'tilsa
+const DIZOH = ["Endi boshlayapsiz: salomlashish, oila, sonlar va eng kerakli so'zlar.", "Kundalik oddiy gaplarni tushunasiz: do'kon, yo'l, vaqt, ob-havo.", "Tanish mavzularda gaplasha olasiz: ish, uy, safar, telefon.", "Ko'p mavzuda suhbat qurasiz va fikringizni tushuntirasiz."];
+const otgan = () => { const [k, n] = cur(); return k === 'dars' ? n - 1 : n; };
+const daraja = (o = otgan()) => { let i = 3; while (o < DAR[i][2]) i--; const z = DAR[i + 1]; return { i, o, kod: DAR[i][0], nom: DAR[i][1], z, foiz: z ? Math.round((o - DAR[i][2]) / (z[2] - DAR[i][2]) * 100) : 100 }; };
+const yangiOdam = () => bilindi && !st.d && !st.xp && !D.some(l => units(l.n));
+const dars1 = b => { st.d = { b, t: Date.now() }; save(); };
+const usul = () => { nav.hidden = true; app.className = 'full'; };
+function darajaBosh() {
+  const y = yangiOdam(); usul();
+  app.innerHTML = `<div class="res"><div class="em">🎯</div><h1>${y ? 'Rus tilini qanchalik bilasiz?' : 'Daraja sinovi'}</h1><p class="mut">Qisqa sinov darajangizni aniqlaydi va sizga mos darsni topadi. Bilmasangiz, «Bilmayman»ni bosing, taxmin qilmang.</p><button class="btn" id="db">Sinovni boshlash</button><button class="btn w" id="dn">${y ? "Umuman bilmayman, noldan boshlayman" : 'Orqaga'}</button></div>`;
+  $('#db').onclick = darajaSinov;
+  $('#dn').onclick = () => { if (y) { dars1(1); if (location.hash.slice(1)) go(''); else route(); } else go('profil'); };
+}
+// 20 bosqich (har biri 5 dars). Avval 1, 2, 4, 8, 16-bosqich, keyin o'tgan va o'tmagani orasi ikkiga bo'lib qidiriladi.
+// Bosqichda 4 savol: ikkinchi xatoda bosqichdan o'tmagan hisoblanadi.
+function darajaSinov() {
+  const Z = N / 5; let past = 0, yuq = Z + 1, g = 1, ber = 0, xato = 0;
+  const ol = g => {
+    const n = [1, 2, 3, 4, 5].map(i => (g - 1) * 5 + i), W = [].concat(...n.map(words)), S = [].concat(...n.map(sents)), w = mix(W), x = mix(S)[0];
+    return [qRuUz(w[0], W), qUzRu(w[1], W), qLis(w[2], W), qLis(x, S, 4, 'Odam nima dedi?')];
+  };
+  const keyin = ok => {
+    ber++; if (!ok) xato++;
+    if (xato < 2 && ber < 4) return navbat.splice(0, 1);
+    if (xato < 2) past = g; else yuq = g;
+    if (yuq - past < 2) return [];
+    g = yuq > Z ? Math.min(Z, g * 2) : (past + yuq) >> 1; ber = xato = 0; navbat = ol(g); return navbat.splice(0, 1);
+  };
+  let navbat = ol(1);
+  run(navbat.splice(0, 1), { title: 'Daraja sinovi', exit: () => go('daraja', 1), keyin, done: () => darajaNatija(past * 5 + 1) });
+}
+function darajaNatija(b) { // b = 101: kursdagi hamma narsani biladi
+  const d = daraja(b - 1), hoz = cur()[1], birinchi = !st.d && !D.some(l => units(l.n)), l = D[b - 1] || { e: '🏆', uz: '' }; usul();
+  const past = !birinchi && b < hoz, teng = !birinchi && b === hoz;
+  app.innerHTML = `<div class="res"><div class="em">${b > 1 ? '🎉' : '🌱'}</div><p class="mut">Sinov bo'yicha darajangiz</p><div class="pc" style="margin:4px 0">${d.kod}</div><h1>${d.nom}</h1><p class="mut">${DIZOH[d.i]}</p><section class="card go" style="margin:18px 0 4px;text-align:left"><span class="em">${l.e}</span><span><span class="mut sm">${b > N ? 'Kursdagi mavzularni yaxshi bilasiz' : 'Sizga mos dars'}</span><strong>${b > N ? 'Hamma darslar ochiq' : `${b}-dars. ${esc(l.uz)}`}</strong></span></section>${b > 1 && b <= N ? `<p class="mut sm">1–${b - 1}-darslar ham ochiq bo'ladi, xohlasangiz qaytib ko'rasiz.</p>` : ''}${past ? `<p class="mut sm">Hozir ${hoz}-darsdasiz. O'sha joyda qolishingiz ham mumkin, natijalaringiz o'chmaydi.</p>` : ''}<button class="btn" id="d1">${b > N ? 'Darslarni ochish' : b + '-darsdan boshlash'}</button>${birinchi || teng ? '' : `<button class="btn w" id="d2">${hoz}-darsda qolish</button>`}</div>`;
+  scrollTo(0, 0);
+  $('#d1').onclick = () => { dars1(b); go(b > N ? 'darslar' : 'dars/' + b); };
+  if ($('#d2')) $('#d2').onclick = () => go('profil');
+}
+
+/* ---------- profil ---------- */
+function profil() {
+  const d = daraja(), [k, n] = cur(), ism = men ? men.ism : "O'quvchi", qator = [['🔥', ketma(), 'kun ketma-ket'], ['⭐', st.xp, 'ball'], ['📖', D.filter(l => lesDone(l.n)).length, 'tugatilgan dars'], ['📚', Object.keys(st.srs).length, "o'rganilgan so'z"], ['📝', D.filter(l => l.n % 5 === 0 && exDone(l.n)).length, "o'tilgan sinov"]];
+  app.innerHTML = `<div class="head"><h1>Profil</h1></div><section class="card pr"><span class="av big2">${esc([...ism][0] || '?').toUpperCase()}</span><div><h2>${esc(ism)}</h2><p class="mut sm">${k === 'tamom' ? 'Kursni tugatgan' : `Hozir ${n}-dars${k === 'sinov' ? ' sinovida' : 'da'}`}</p></div></section>
+  <section class="card step"><h2>Darajam <span class="dk">${d.kod} · ${d.nom}</span></h2><p class="mut" style="margin:8px 0 14px">${DIZOH[d.i]}</p><div class="dr">${DAR.map((x, i) => `<div class="${i < d.i ? 'b' : i === d.i ? 'h' : ''}"><i><u style="width:${i < d.i ? 100 : i === d.i ? d.foiz : 0}%"></u></i><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div><p class="mut sm" style="margin:12px 0 14px">${d.z ? `${d.z[0]} darajasigacha yana ${d.z[2] - d.o} ta dars.` : 'Kursning eng yuqori darajasidasiz.'} Daraja shu kurs bo'yicha taxminiy.</p><button class="btn" data-go="daraja">${st.d && st.d.b > 1 ? "Darajamni qayta tekshirish" : 'Darajamni sinab bilish'}</button></section>
+  <section class="st">${qator.map(x => `<div class="card"><span>${x[0]}</span><strong>${x[1]}</strong><span class="mut sm">${x[2]}</span></div>`).join('')}</section>
+  <section class="card step"><h2>To'g'ri javoblarim</h2>${SK.map((x, i) => { const q = st.sk[i], p = q && q[1] ? Math.round(q[0] / q[1] * 100) : null; return `<div class="kq"><span>${x}</span><div class="prog"><i style="width:${p || 0}%"></i></div><b>${p == null ? '–' : p + '%'}</b></div>`; }).join('')}</section>
+  ${men ? `<section class="card"><p class="mut sm" style="margin-bottom:12px">Natijalaringiz hisobingizda saqlanadi. Boshqa telefonda ham shu Telegram bilan kiring.</p><button class="btn w" id="chiq">Hisobdan chiqish</button></section>` : ''}`;
+  if (men) $('#chiq').onclick = chiq;
+}
+
 /* ---------- sahifalar ---------- */
-const cur = () => { for (let n = 1; n <= N; n++) { if (!lesDone(n)) return ['dars', n]; if (n % 5 === 0 && !exDone(n)) return ['sinov', n]; } return ['tamom', N]; };
+const cur = () => { for (let n = boshD(); n <= N; n++) { if (!lesDone(n)) return ['dars', n]; if (n % 5 === 0 && !exDone(n)) return ['sinov', n]; } return ['tamom', N]; };
 function home() {
   const [k, n] = cur(), d = due().length, done = D.filter(l => lesDone(l.n)).length;
   const nw = Object.keys(st.srs).length;
-  app.innerHTML = `<section class="hero"><div class="top"><h1>Salom! Bugun ruscha gaplashamiz</h1></div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="pill">🔥 ${ketma()} kun</span><span class="pill">⭐ ${st.xp}</span><span class="pill">${done}/${N} dars</span></div><div class="bars">${SK.map((s, i) => { const x = st.sk[i], p = x && x[1] ? Math.round(x[0] / x[1] * 100) : 0; return `<div><div class="bar"><i style="height:${p}%"></i><span>${p}%</span></div>${s}</div>`; }).join('')}</div></section>
+  app.innerHTML = `<section class="hero"><div class="top"><h1>Salom! Bugun ruscha gaplashamiz</h1><button class="av" data-go="profil" aria-label="Profil">${men ? esc([...men.ism][0] || '?').toUpperCase() : '🙂'}</button></div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="pill">🔥 ${ketma()} kun</span><span class="pill">⭐ ${st.xp}</span><span class="pill">${done}/${N} dars</span><button class="pill" data-go="profil">🎯 ${daraja().kod}</button></div><div class="bars">${SK.map((s, i) => { const x = st.sk[i], p = x && x[1] ? Math.round(x[0] / x[1] * 100) : 0; return `<div><div class="bar"><i style="height:${p}%"></i><span>${p}%</span></div>${s}</div>`; }).join('')}</div></section>
   <section class="cards"><button class="card go main" data-go="${k === 'tamom' ? 'darslar' : k + '/' + n}"><span class="em">${k === 'dars' ? D[n - 1].e : k === 'sinov' ? '📝' : '🏆'}</span><span><span class="mut sm">Davom etish</span><strong>${k === 'dars' ? `Урок ${n}. ${esc(D[n - 1].uz)}` : k === 'sinov' ? `Sinov: ${n - 4}–${n}-darslar` : 'Kurs tugadi, tabriklayman!'}</strong><span class="mut sm">${k === 'dars' ? pct(n) + '% bajarildi' : ''}</span></span>${ic('next')}</button>
   <button class="card go blue" data-go="lugat"><span class="em">📚</span><span><strong>Mening lug'atim</strong><span class="mut">${nw ? nw + " ta so'z o'rganildi" : "Hali so'z yo'q"}</span></span>${ic('next')}</button>
   <button class="card go" data-go="takror"><span class="em">🔁</span><span><strong>Takrorlash</strong><span class="mut">${d ? `Bugun ${d} ta so'z kutyapti` : 'Bugunga hammasi takrorlangan'}</span></span>${ic('next')}</button>
   <button class="card go" data-go="harflar"><span class="em">🔤</span><span><strong>Rus alifbosi</strong><span class="mut">33 ta harf, ovozi bilan</span></span>${ic('next')}</button>
   <button class="card go" data-go="kino"><span class="em">🎬</span><span><strong>Ruscha kinolar</strong><span class="mut">Bir marta bosing va tomosha qiling</span></span>${ic('next')}</button>
   ${men ? `<button class="card go" data-go="yordam"><span class="em">💬</span><span><strong>Yordam</strong><span class="mut">${javob ? `${javob} ta yangi javob keldi` : "Savolingiz bo'lsa, yozing"}</span></span>${ic('next')}</button>` : ''}
-  ${men ? `<div class="card"><strong>${esc(men.ism)}</strong><p class="mut sm" style="margin:4px 0 12px">Natijalaringiz hisobingizda saqlanadi. Boshqa telefonda ham shu Telegram bilan kiring.</p><button class="btn w" id="chiq">Hisobdan chiqish</button></div>` : ''}<div class="card" ${men ? 'hidden' : ''}><strong>Natijalarim nusxasi</strong><p class="mut sm" style="margin:4px 0 12px">Natijalar shu brauzerda saqlanadi. Boshqa kompyuterga o'tsangiz, faylga saqlab, o'sha yerda yuklang.</p><div class="foot"><button class="btn w" id="ex">Faylga saqlash</button><button class="btn w" id="im">Fayldan yuklash</button></div><input type="file" id="fl" accept=".json" hidden></div></section>`;
-  if (men) $('#chiq').onclick = chiq;
+  <div class="card" ${men ? 'hidden' : ''}><strong>Natijalarim nusxasi</strong><p class="mut sm" style="margin:4px 0 12px">Natijalar shu brauzerda saqlanadi. Boshqa kompyuterga o'tsangiz, faylga saqlab, o'sha yerda yuklang.</p><div class="foot"><button class="btn w" id="ex">Faylga saqlash</button><button class="btn w" id="im">Fayldan yuklash</button></div><input type="file" id="fl" accept=".json" hidden></div></section>`;
   $('#ex').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(st)], { type: 'application/json' })); a.download = 'ruscha100-natija.json'; a.click(); };
   $('#im').onclick = () => $('#fl').click();
   $('#fl').onchange = async e => { try { const j = JSON.parse(await e.target.files[0].text()); if (!j.l || !j.srs) throw 0; if (confirm('Hozirgi natijalar fayldagisi bilan almashtiriladi. Davom etamizmi?')) { st = Object.assign(bosh(), j); save(); home(); } } catch (x) { alert("Bu fayl mos emas. Shu saytdan saqlangan faylni tanlang."); } };
@@ -376,11 +434,11 @@ function home() {
 function map() {
   const [ck, cn] = cur(); let h = `<div class="head"><h1>Darslar</h1><span class="pill">⭐ ${st.xp}</span></div>`, side = 0;
   for (let s = 0; s < N / 5; s++) {
-    const a = s * 5 + 1, z = a + 4, p = Math.round([0, 1, 2, 3, 4].reduce((t, i) => t + pct(a + i), 0) / 5);
-    h += `<h2 class="sec"><span>${s + 1}-bo'lim</span><span>${p}%</span></h2><div class="path">`; side = 0;
+    const a = s * 5 + 1, z = a + 4, p = Math.round([0, 1, 2, 3, 4].reduce((t, i) => t + pct(a + i), 0) / 5), bil = z < boshD();
+    h += `<h2 class="sec"><span>${s + 1}-bo'lim</span><span>${bil && !p ? 'Bilasiz' : p + '%'}</span></h2><div class="path">`; side = 0;
     for (let n = a; n <= z; n++) {
       const o = lesOpen(n), d = lesDone(n), l = D[n - 1];
-      h += row(side++ % 2, d, o, `<button class="tile ${d ? 'done' : o ? 'open' : ''} ${ck === 'dars' && cn === n ? 'now' : ''}" data-n="dars/${n}" data-o="${+o}" aria-label="${n}-dars, ${esc(l.uz)}${o ? '' : ', qulflangan'}"><span class="t">${pct(n)}%<em>${o ? l.e : ic('lock')}</em></span><span>Урок ${n}</span></button>`, l.uz);
+      h += row(side++ % 2, d, o, `<button class="tile ${d ? 'done' : o ? 'open' : ''} ${ck === 'dars' && cn === n ? 'now' : ''}" data-n="dars/${n}" data-o="${+o}" aria-label="${n}-dars, ${esc(l.uz)}${o ? '' : ', qulflangan'}"><span class="t">${n < boshD() && !pct(n) ? 'Ochiq' : pct(n) + '%'}<em>${o ? l.e : ic('lock')}</em></span><span>Урок ${n}</span></button>`, l.uz);
     }
     const o = exOpen(z), d = exDone(z);
     h += row(1, d, o, `<button class="tile exam ${d ? 'done' : o ? 'open' : ''} ${ck === 'sinov' && cn === z ? 'now' : ''}" data-n="sinov/${z}" data-o="${+o}"><span class="t">${d ? "O'tildi" : 'Test'}<em>${o ? '📝' : ic('lock')}</em></span><span>Sinov ${s + 1}</span></button>`, `${a}–${z}-darslar: test va savol-javob`) + '</div>';
@@ -473,12 +531,13 @@ function kino() {
 }
 
 /* ---------- yo'naltirish ---------- */
-const NAV = [['', 'home', 'Asosiy', home], ['darslar', 'path', 'Darslar', map], ['lugat', 'book', "Lug'at", dict], ['takror', 'rep', 'Takrorlash', review], ['harflar', 'abc', 'Harflar', letters], ['kino', 'film', 'Kinolar', kino, 1], ['yordam', 'help', 'Yordam', yordam, 1]]; // 1: menyuda faqat kompyuterda, telefonda asosiy sahifadan ochiladi
+const NAV = [['', 'home', 'Asosiy', home], ['darslar', 'path', 'Darslar', map], ['lugat', 'book', "Lug'at", dict], ['takror', 'rep', 'Takrorlash', review], ['harflar', 'abc', 'Harflar', letters], ['kino', 'film', 'Kinolar', kino, 1], ['yordam', 'help', 'Yordam', yordam, 1], ['profil', 'user', 'Profil', profil, 1]]; // 1: menyuda faqat kompyuterda, telefonda asosiy sahifadan ochiladi
 function route() {
   sess++; au.pause(); au.onended = null; if (rec) rec.abort();
   if (SERVER && !men) return kirish();
   joyla(qayer());
   const [p, a] = location.hash.slice(1).split('/'), n = Math.min(N, Math.max(1, +a | 0));
+  if (p === 'daraja' || ((!p || p === 'darslar') && yangiOdam())) { scrollTo(0, 0); return darajaBosh(); }
   nav.hidden = false; app.className = '';
   nav.innerHTML = `<div class="logo pc"><b>Я</b>Rus tilini 0 dan o'rganish</div>` + NAV.filter(x => men || x[0] !== 'yordam').map(x => `<button data-go="${x[0]}" class="${x[0] === p ? 'on' : ''} ${x[4] ? 'pc' : ''}" ${x[0] === p ? 'aria-current="page"' : ''}>${ic(x[1])}${x[2]}</button>`).join('');
   scrollTo(0, 0);
