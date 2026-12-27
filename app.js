@@ -133,7 +133,8 @@ const pct = n => Math.round(units(n) / JAMI(n) * 100);
 const lesDone = n => units(n) === JAMI(n);
 const exDone = n => { const e = st.x[n]; return !!e && e.t >= OTISH && e.q >= OTISH; };
 // daraja sinovi natijasi st.d = {b: qaysi darsdan boshlanadi, t: vaqti}; undan oldingi darslar ham ochiq
-const boshD = () => (st.d && st.d.b) || 1;
+// s: 2 — qiyinlashtirilgan sinov; eski oson sinov natijasi hisobga olinmaydi
+const boshD = () => (st.d && st.d.s === 2 && st.d.b) || 1;
 const lesOpen = n => n <= boshD() || (lesDone(n - 1) && ((n - 1) % 5 !== 0 || exDone(n - 1)));
 const exOpen = n => n < boshD() || lesDone(n);
 
@@ -188,7 +189,7 @@ const qWr = w => ({ t: 't', sk: 3, k: w.k, ask: 'Ruschasini yozing', uz: w.uz, a
 const oldWords = n => mix([].concat(...Array.from({ length: n - 1 }, (_, i) => words(i + 1))));
 const parts = u => u.replace(/\(.*?\)/g, '').split(',').map(x => x.trim()).filter(Boolean);
 // bir xil ma'noli boshqa o'tilgan so'z yozilsa ham to'g'ri hisoblanadi
-const togri = (q, v) => norm(v) === norm(q.a) || (!q.auto && D.some(l => lesOpen(l.n) && l.w.some(w => norm(w[0]) === norm(v) && parts(w[1]).some(x => parts(q.uz).includes(x)))));
+const togri = (q, v) => norm(v) === norm(q.a) || (!q.auto && D.some(l => (q.keng || lesOpen(l.n)) && l.w.some(w => norm(w[0]) === norm(v) && parts(w[1]).some(x => parts(q.uz).includes(x)))));
 const typable = w => /^[а-яё]{2,11}$/.test(plain(w.ru));
 
 function hwQs(n, b) {
@@ -363,43 +364,50 @@ function exam(n, q) {
 }
 
 /* ---------- daraja: sinov va hozirgi o'rni ---------- */
-const DAR = [['A0', 'Boshlovchi', 0], ['A1', "Boshlang'ich", 25], ['A2', 'Asosiy', 55], ['B1', "O'rta", 100]]; // nechta dars o'tilsa
-const DIZOH = ["Endi boshlayapsiz: salomlashish, oila, sonlar va eng kerakli so'zlar.", "Kundalik oddiy gaplarni tushunasiz: do'kon, yo'l, vaqt, ob-havo.", "Tanish mavzularda gaplasha olasiz: ish, uy, safar, telefon.", "Ko'p mavzuda suhbat qurasiz va fikringizni tushuntirasiz."];
-const otgan = () => { const [k, n] = cur(); return k === 'dars' ? n - 1 : n; };
-const daraja = (o = otgan()) => { let i = 3; while (o < DAR[i][2]) i--; const z = DAR[i + 1]; return { i, o, kod: DAR[i][0], nom: DAR[i][1], z, foiz: z ? Math.round((o - DAR[i][2]) / (z[2] - DAR[i][2]) * 100) : 100 }; };
-const yangiOdam = () => bilindi && !st.d && !st.xp && !D.some(l => units(l.n));
-const dars1 = b => { st.d = { b, t: Date.now() }; save(); };
+const DAR = [['A0', 'Boshlovchi', 0], ['A1', "Boshlang'ich", 25], ['A2', 'Asosiy', 55], ['B1', "O'rta", 100], ['B1+', 'Suhbatdosh', 150]].filter(x => x[2] <= N); // nechta dars o'tilsa
+const DIZOH = ["Endi boshlayapsiz: salomlashish, oila, sonlar va eng kerakli so'zlar.", "Kundalik oddiy gaplarni tushunasiz: do'kon, yo'l, vaqt, ob-havo.", "Tanish mavzularda gaplasha olasiz: ish, uy, safar, telefon.", "Ko'p mavzuda suhbat qurasiz va fikringizni tushuntirasiz.", "Uzoq suhbatni davom ettirasiz: savol berasiz, bahslashasiz, voqea aytasiz."];
+const otgan = () => { let n = boshD(); while (n <= N && lesDone(n) && (n % 5 || exDone(n))) n++; return n - 1; };
+const daraja = (o = otgan()) => { let i = DAR.length - 1; while (o < DAR[i][2]) i--; const z = DAR[i + 1]; return { i, o, kod: DAR[i][0], nom: DAR[i][1], z, foiz: z ? Math.round((o - DAR[i][2]) / (z[2] - DAR[i][2]) * 100) : 100 }; };
+const yangiOdam = () => bilindi && !(st.d && (st.d.s === 2 || st.d.b === 1)) && !st.xp && !D.some(l => units(l.n));
+const dars1 = b => { st.d = { b, t: Date.now(), s: 2 }; save(); };
 const usul = () => { nav.hidden = true; app.className = 'full'; };
 function darajaBosh() {
   const y = yangiOdam(); usul();
-  app.innerHTML = `<div class="res"><div class="em">🎯</div><h1>${y ? 'Rus tilini qanchalik bilasiz?' : 'Daraja sinovi'}</h1><p class="mut">Qisqa sinov darajangizni aniqlaydi va sizga mos darsni topadi. Bilmasangiz, «Bilmayman»ni bosing, taxmin qilmang.</p><button class="btn" id="db">Sinovni boshlash</button><button class="btn w" id="dn">${y ? "Umuman bilmayman, noldan boshlayman" : 'Orqaga'}</button></div>`;
+  app.innerHTML = `<div class="res"><div class="em">🎯</div><h1>${y ? 'Rus tilini qanchalik bilasiz?' : 'Daraja sinovi'}</h1><p class="mut">Sinov darajangizni aniqlaydi va sizga mos darsni topadi. Ko'p savolda javobni ruscha o'zingiz yozasiz. Bilmasangiz, «Bilmayman»ni bosing. Yaxshi bilsangiz, 10–15 daqiqa vaqt oling.</p><button class="btn" id="db">Sinovni boshlash</button><button class="btn w" id="dn">${y ? "Umuman bilmayman, noldan boshlayman" : 'Orqaga'}</button></div>`;
   $('#db').onclick = darajaSinov;
   $('#dn').onclick = () => { if (y) { dars1(1); if (location.hash.slice(1)) go(''); else route(); } else go('profil'); };
 }
-// 20 bosqich (har biri 5 dars). Avval 1, 2, 4, 8, 16-bosqich, keyin o'tgan va o'tmagani orasi ikkiga bo'lib qidiriladi.
-// Bosqichda 4 savol: ikkinchi xatoda bosqichdan o'tmagan hisoblanadi.
+// Har bosqich 5 dars. Avval 1, 2, 4, 8, 16-bosqich, keyin o'tgan va o'tmagani orasi ikkiga bo'lib qidiriladi.
+// Bosqichda 7 savol, yarmida javobni o'zi yozadi yoki gap tuzadi; ikkinchi xatoda o'tmagan hisoblanadi.
+// Oxirida topilgan darajagacha bo'lgan hamma bosqichdan aralash 10 savol: 2 xato bo'lsa daraja tushadi.
 function darajaSinov() {
-  const Z = N / 5; let past = 0, yuq = Z + 1, g = 1, ber = 0, xato = 0;
+  const Z = N / 5; let past = 0, yuq = Z + 1, g = 1, togri1 = 0, xato = 0, tek = null; const qayta = {};
+  const soz = g => mix([].concat(...[1, 2, 3, 4, 5].map(i => words((g - 1) * 5 + i)))), gap = g => mix([].concat(...[1, 2, 3, 4, 5].map(i => sents((g - 1) * 5 + i))));
+  const yozma = (w, n) => w.filter(typable).slice(0, n).map(x => ({ ...qWr(x), keng: 1 }));
   const ol = g => {
-    const n = [1, 2, 3, 4, 5].map(i => (g - 1) * 5 + i), W = [].concat(...n.map(words)), S = [].concat(...n.map(sents)), w = mix(W), x = mix(S)[0];
-    return [qRuUz(w[0], W), qUzRu(w[1], W), qLis(w[2], W), qLis(x, S, 4, 'Odam nima dedi?')];
+    const W = soz(g), S = gap(g), y = yozma(W, 3), w = W.filter(x => !y.some(q => q.ex.id === x.id)), o = S.find(x => { const c = x.ru.split(' ').filter(t => t !== '—').length; return c > 2 && c < 9; }), l = S.filter(x => x !== o);
+    return [qUzRu(w[0], W), qLis(l[0], S, 4, 'Odam nima dedi?'), y[0], qLis(w[1], W), o ? qOrd(o) : qLis(l[2], S, 4, 'Odam nima dedi?'), y[1], qLis(l[1], S, 4, 'Odam nima dedi?')].filter(Boolean);
   };
+  const tekshir = () => Array.from({ length: 10 }, (_, i) => { const b = 1 + Math.floor((i + Math.random()) * past / 10), W = soz(b), S = gap(b), q = i % 2 ? yozma(W, 1)[0] : i % 4 ? qLis(S[0], S, 4, 'Odam nima dedi?') : qUzRu(W[0], W); return { ...(q || qUzRu(W[0], W)), bos: b }; });
+  let navbat = ol(1), hoz = navbat.shift(), xb = [];
+  const ber1 = () => navbat.length ? [hoz = navbat.shift()] : [];
   const keyin = ok => {
-    ber++; if (!ok) xato++;
-    if (xato < 2 && ber < 4) return navbat.splice(0, 1);
+    if (tek) { if (!ok) xb.push(hoz.bos); if (xb.length === 2) { past = Math.min(past - 1, (xb[0] + xb[1]) >> 1); return []; } return ber1(); }
+    if (ok) togri1++; else xato++;
+    if (xato < 2 && navbat.length) return ber1();
+    if (xato === 2 && togri1 > 2 && !qayta[g]) { qayta[g] = 1; xato = togri1 = 0; navbat = ol(g); return ber1(); } // yarmini bilgan bo'lsa, bir marta qayta imkon
     if (xato < 2) past = g; else yuq = g;
-    if (yuq - past < 2) return [];
-    g = yuq > Z ? Math.min(Z, g * 2) : (past + yuq) >> 1; ber = xato = 0; navbat = ol(g); return navbat.splice(0, 1);
+    if (yuq - past < 2) { if (!past) return []; tek = true; navbat = tekshir(); return ber1(); }
+    g = yuq > Z ? Math.min(Z, g * 2) : (past + yuq) >> 1; xato = togri1 = 0; navbat = ol(g); return ber1();
   };
-  let navbat = ol(1);
-  run(navbat.splice(0, 1), { title: 'Daraja sinovi', exit: () => go('daraja', 1), keyin, done: () => darajaNatija(past * 5 + 1) });
+  run([hoz], { title: 'Daraja sinovi', exit: () => go('daraja'), keyin, done: () => darajaNatija(Math.min(past, Z - 1) * 5 + 1) });
 }
-function darajaNatija(b) { // b = 101: kursdagi hamma narsani biladi
-  const d = daraja(b - 1), hoz = cur()[1], birinchi = !st.d && !D.some(l => units(l.n)), l = D[b - 1] || { e: '🏆', uz: '' }; usul();
+function darajaNatija(b) {
+  const d = daraja(b - 1), hoz = cur()[1], birinchi = !st.d && !D.some(l => units(l.n)), l = D[b - 1]; usul();
   const past = !birinchi && b < hoz, teng = !birinchi && b === hoz;
-  app.innerHTML = `<div class="res"><div class="em">${b > 1 ? '🎉' : '🌱'}</div><p class="mut">Sinov bo'yicha darajangiz</p><div class="pc" style="margin:4px 0">${d.kod}</div><h1>${d.nom}</h1><p class="mut">${DIZOH[d.i]}</p><section class="card go" style="margin:18px 0 4px;text-align:left"><span class="em">${l.e}</span><span><span class="mut sm">${b > N ? 'Kursdagi mavzularni yaxshi bilasiz' : 'Sizga mos dars'}</span><strong>${b > N ? 'Hamma darslar ochiq' : `${b}-dars. ${esc(l.uz)}`}</strong></span></section>${b > 1 && b <= N ? `<p class="mut sm">1–${b - 1}-darslar ham ochiq bo'ladi, xohlasangiz qaytib ko'rasiz.</p>` : ''}${past ? `<p class="mut sm">Hozir ${hoz}-darsdasiz. O'sha joyda qolishingiz ham mumkin, natijalaringiz o'chmaydi.</p>` : ''}<button class="btn" id="d1">${b > N ? 'Darslarni ochish' : b + '-darsdan boshlash'}</button>${birinchi || teng ? '' : `<button class="btn w" id="d2">${hoz}-darsda qolish</button>`}</div>`;
+  app.innerHTML = `<div class="res"><div class="em">${b > 1 ? '🎉' : '🌱'}</div><p class="mut">Sinov bo'yicha darajangiz</p><div class="pc" style="margin:4px 0">${d.kod}</div><h1>${d.nom}</h1><p class="mut">${DIZOH[d.i]}</p><section class="card go" style="margin:18px 0 4px;text-align:left"><span class="em">${l.e}</span><span><span class="mut sm">Sizga mos dars</span><strong>${b}-dars. ${esc(l.uz)}</strong></span></section>${b > 1 ? `<p class="mut sm">1–${b - 1}-darslar ham ochiq turadi. Ular tugatilgan hisoblanmaydi, bilmagan so'zingiz bo'lsa, kirib o'rganing.</p>` : ''}${past ? `<p class="mut sm">Hozir ${hoz}-darsdasiz. O'sha joyda qolishingiz ham mumkin, natijalaringiz o'chmaydi.</p>` : ''}<button class="btn" id="d1">${b}-darsdan boshlash</button>${birinchi || teng ? '' : `<button class="btn w" id="d2">${hoz}-darsda qolish</button>`}</div>`;
   scrollTo(0, 0);
-  $('#d1').onclick = () => { dars1(b); go(b > N ? 'darslar' : 'dars/' + b); };
+  $('#d1').onclick = () => { dars1(b); go('dars/' + b); };
   if ($('#d2')) $('#d2').onclick = () => go('profil');
 }
 
@@ -415,11 +423,11 @@ function profil() {
 }
 
 /* ---------- sahifalar ---------- */
-const cur = () => { for (let n = boshD(); n <= N; n++) { if (!lesDone(n)) return ['dars', n]; if (n % 5 === 0 && !exDone(n)) return ['sinov', n]; } return ['tamom', N]; };
+const cur = () => { for (let n = boshD(); n <= N; n++) { if (!lesDone(n)) return ['dars', n]; if (n % 5 === 0 && !exDone(n)) return ['sinov', n]; } for (let n = 1; n < boshD(); n++) if (!lesDone(n)) return ['dars', n]; return ['tamom', N]; }; // oxirida sinov bilan o'tib ketilgan darslar ham so'raladi
 function home() {
   const [k, n] = cur(), d = due().length, done = D.filter(l => lesDone(l.n)).length;
   const nw = Object.keys(st.srs).length;
-  app.innerHTML = `<section class="hero"><div class="top"><h1>Salom! Bugun ruscha gaplashamiz</h1><button class="av" data-go="profil" aria-label="Profil">${men ? esc([...men.ism][0] || '?').toUpperCase() : '🙂'}</button></div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="pill">🔥 ${ketma()} kun</span><span class="pill">⭐ ${st.xp}</span><span class="pill">${done}/${N} dars</span><button class="pill" data-go="profil">🎯 ${daraja().kod}</button></div><div class="bars">${SK.map((s, i) => { const x = st.sk[i], p = x && x[1] ? Math.round(x[0] / x[1] * 100) : 0; return `<div><div class="bar"><i style="height:${p}%"></i><span>${p}%</span></div>${s}</div>`; }).join('')}</div></section>
+  app.innerHTML = `<section class="hero"><div class="top"><h1>Salom! Bugun ruscha gaplashamiz</h1></div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="pill">🔥 ${ketma()} kun</span><span class="pill">⭐ ${st.xp}</span><span class="pill">${done}/${N} dars</span><button class="pill" data-go="profil">🎯 ${daraja().kod}</button></div><div class="bars">${SK.map((s, i) => { const x = st.sk[i], p = x && x[1] ? Math.round(x[0] / x[1] * 100) : 0; return `<div><div class="bar"><i style="height:${p}%"></i><span>${p}%</span></div>${s}</div>`; }).join('')}</div></section>
   <section class="cards"><button class="card go main" data-go="${k === 'tamom' ? 'darslar' : k + '/' + n}"><span class="em">${k === 'dars' ? D[n - 1].e : k === 'sinov' ? '📝' : '🏆'}</span><span><span class="mut sm">Davom etish</span><strong>${k === 'dars' ? `Урок ${n}. ${esc(D[n - 1].uz)}` : k === 'sinov' ? `Sinov: ${n - 4}–${n}-darslar` : 'Kurs tugadi, tabriklayman!'}</strong><span class="mut sm">${k === 'dars' ? pct(n) + '% bajarildi' : ''}</span></span>${ic('next')}</button>
   <button class="card go blue" data-go="lugat"><span class="em">📚</span><span><strong>Mening lug'atim</strong><span class="mut">${nw ? nw + " ta so'z o'rganildi" : "Hali so'z yo'q"}</span></span>${ic('next')}</button>
   <button class="card go" data-go="takror"><span class="em">🔁</span><span><strong>Takrorlash</strong><span class="mut">${d ? `Bugun ${d} ta so'z kutyapti` : 'Bugunga hammasi takrorlangan'}</span></span>${ic('next')}</button>
@@ -434,11 +442,11 @@ function home() {
 function map() {
   const [ck, cn] = cur(); let h = `<div class="head"><h1>Darslar</h1><span class="pill">⭐ ${st.xp}</span></div>`, side = 0;
   for (let s = 0; s < N / 5; s++) {
-    const a = s * 5 + 1, z = a + 4, p = Math.round([0, 1, 2, 3, 4].reduce((t, i) => t + pct(a + i), 0) / 5), bil = z < boshD();
-    h += `<h2 class="sec"><span>${s + 1}-bo'lim</span><span>${bil && !p ? 'Bilasiz' : p + '%'}</span></h2><div class="path">`; side = 0;
+    const a = s * 5 + 1, z = a + 4, p = Math.round([0, 1, 2, 3, 4].reduce((t, i) => t + pct(a + i), 0) / 5);
+    h += `<h2 class="sec"><span>${s + 1}-bo'lim</span><span>${p}%</span></h2><div class="path">`; side = 0;
     for (let n = a; n <= z; n++) {
       const o = lesOpen(n), d = lesDone(n), l = D[n - 1];
-      h += row(side++ % 2, d, o, `<button class="tile ${d ? 'done' : o ? 'open' : ''} ${ck === 'dars' && cn === n ? 'now' : ''}" data-n="dars/${n}" data-o="${+o}" aria-label="${n}-dars, ${esc(l.uz)}${o ? '' : ', qulflangan'}"><span class="t">${n < boshD() && !pct(n) ? 'Ochiq' : pct(n) + '%'}<em>${o ? l.e : ic('lock')}</em></span><span>Урок ${n}</span></button>`, l.uz);
+      h += row(side++ % 2, d, o, `<button class="tile ${d ? 'done' : o ? 'open' : ''} ${ck === 'dars' && cn === n ? 'now' : ''}" data-n="dars/${n}" data-o="${+o}" aria-label="${n}-dars, ${esc(l.uz)}${o ? '' : ', qulflangan'}"><span class="t">${pct(n)}%<em>${o ? l.e : ic('lock')}</em></span><span>Урок ${n}</span></button>`, l.uz);
     }
     const o = exOpen(z), d = exDone(z);
     h += row(1, d, o, `<button class="tile exam ${d ? 'done' : o ? 'open' : ''} ${ck === 'sinov' && cn === z ? 'now' : ''}" data-n="sinov/${z}" data-o="${+o}"><span class="t">${d ? "O'tildi" : 'Test'}<em>${o ? '📝' : ic('lock')}</em></span><span>Sinov ${s + 1}</span></button>`, `${a}–${z}-darslar: test va savol-javob`) + '</div>';
@@ -531,7 +539,7 @@ function kino() {
 }
 
 /* ---------- yo'naltirish ---------- */
-const NAV = [['', 'home', 'Asosiy', home], ['darslar', 'path', 'Darslar', map], ['lugat', 'book', "Lug'at", dict], ['takror', 'rep', 'Takrorlash', review], ['harflar', 'abc', 'Harflar', letters], ['kino', 'film', 'Kinolar', kino, 1], ['yordam', 'help', 'Yordam', yordam, 1], ['profil', 'user', 'Profil', profil, 1]]; // 1: menyuda faqat kompyuterda, telefonda asosiy sahifadan ochiladi
+const NAV = [['', 'home', 'Asosiy', home], ['darslar', 'path', 'Darslar', map], ['lugat', 'book', "Lug'at", dict], ['takror', 'rep', 'Takrorlash', review], ['harflar', 'abc', 'Harflar', letters], ['profil', 'user', 'Profil', profil], ['kino', 'film', 'Kinolar', kino, 1], ['yordam', 'help', 'Yordam', yordam, 1]]; // 1: menyuda faqat kompyuterda, telefonda asosiy sahifadan ochiladi
 function route() {
   sess++; au.pause(); au.onended = null; if (rec) rec.abort();
   if (SERVER && !men) return kirish();
